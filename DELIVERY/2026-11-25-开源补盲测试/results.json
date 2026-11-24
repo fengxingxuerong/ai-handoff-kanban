@@ -1,5 +1,6 @@
 {
   "date": "2026-11-25",
+  "version": "1.11.2",
   "release_gate": {
     "command": "PYTEST_XDIST_AUTO_NUM_WORKERS=8 .venv/Scripts/python.exe scripts/ci_local.py --with-exe",
     "exit_code": 0,
@@ -17,7 +18,7 @@
     "live_ui_passed": 16,
     "gui_frozen_smoke_passed": 11,
     "mcp_frozen_smoke_passed": 10,
-    "build_stamp": "2026-11-25 03:20"
+    "build_stamp": "2026-11-25 03:57"
   },
   "schemathesis": {
     "version": "4.34.1",

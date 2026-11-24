@@ -240,7 +240,9 @@ from pathlib import Path
 # ⑥ 交付收口：v1.10.0 / v1.11.0 此前都停在「已提交、未打 tag」—— GitHub 最新 Release
 #    停在 v1.9.6，v1.10.0 的四项新能力与 v1.11.0 的整轮体验改版从没送到用户手里。
 #    本版随体感轮一起补上发版链（ci_local --with-exe 全绿 → 推 main → tag → CI 自动 Release）。
-__version__ = "1.11.1"
+# 1.11.2（2026-11-25）：开源补盲与协议边界收口。引入 Schemathesis / axe-core / 同类看板契约，
+# 修复 HTTP 422、MCP stdio、桌面端口自证与任务字段类型边界；真实 LLM 5/5 + AI 回归 23/23。
+__version__ = "1.11.2"
 
 ROOT = Path(__file__).resolve().parent.parent
 
