@@ -342,6 +342,8 @@ def main() -> int:
             results.append(("打包 PyInstaller", ok, dt, note))
             print(f"  [{'OK' if ok else 'FAIL'}] {'打包 PyInstaller':34s} {dt:6.1f}s  {note}", flush=True)
             step("冻结版冒烟 frozen_smoke", [PY, "scripts/frozen_smoke.py"], 900, True)
+            step("冻结版浏览器 E2E", [PY, "scripts/frozen_ui_check.py",
+                 "--output", os.path.join(tmp, "frozen-ui-evidence")], 600, True)
             # 第二个产物：MCP 服务，**故意不加 -w** —— 它走 stdio，而 GUI 子系统程序拿不到标准流。
             # 只装 exe 的用户没有 .venv，"让代理直接读写看板"这个卖点此前对他不可用（2026-10-23 评测）。
             ok, dt, note = build_exe_step(

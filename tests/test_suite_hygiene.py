@@ -174,6 +174,81 @@ def test_stale_pid_parse_only_trusts_integer_lines():
     assert mod._parse_pid_lines("") == []
 
 
+def _frozen_ui_module():
+    spec = importlib.util.spec_from_file_location(
+        "frozen_ui_check_under_test", ROOT / "scripts" / "frozen_ui_check.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_frozen_ui_rejects_a_foreign_instance_and_compares_real_assets(tmp_path):
+    """冻结版 E2E 的两道承重判据：端口上的实例必须是自己的，资产必须逐字节比对。"""
+    mod = _frozen_ui_module()
+    data_dir = tmp_path / "isolated"
+    data_dir.mkdir()
+    own = {"data_file": str(data_dir / "projects.json")}
+    assert mod.owns_instance(own, data_dir)
+    assert not mod.owns_instance({"data_file": str(tmp_path / "other" / "projects.json")}, data_dir)
+    assert not mod.owns_instance({}, data_dir)
+    html = '<link href="web/style.css"><script src="web/js-core.js"></script><script src="web/js-core.js"></script>'
+    assert mod.local_assets(html) == ["web/style.css", "web/js-core.js"]
+
+
+def test_frozen_ui_browser_fallback_never_turns_missing_browser_into_a_skip():
+    """三级浏览器链必须真试到 bundled chromium；全不可用要红，不能静默跳过。"""
+    mod = _frozen_ui_module()
+
+    class Chromium:
+        def __init__(self):
+            self.calls = []
+
+        def launch(self, channel, headless):
+            self.calls.append((channel, headless))
+            if channel is not None:
+                raise RuntimeError("not installed")
+            return "browser"
+
+    class Playwright:
+        def __init__(self):
+            self.chromium = Chromium()
+
+    pw = Playwright()
+    assert mod.launch_browser(pw) == ("browser", None)
+    assert pw.chromium.calls == [("msedge", True), ("chrome", True), (None, True)]
+
+    class UnavailableChromium:
+        def launch(self, channel, headless):
+            raise RuntimeError("not installed")
+
+    class Unavailable:
+        def __init__(self):
+            self.chromium = UnavailableChromium()
+
+    try:
+        mod.launch_browser(Unavailable())
+    except RuntimeError as exc:
+        assert "不许跳过" in str(exc)
+    else:
+        raise AssertionError("没有浏览器时冻结版 E2E 竟然通过了")
+
+
+def test_frozen_ui_gate_runs_after_packaging_and_cleans_up_the_exe():
+    """标签留着但步骤被删/换掉要红；隔离、清场与截图报告也必须真接在脚本里。"""
+    gate = (ROOT / "scripts" / "ci_local.py").read_text(encoding="utf-8")
+    src = (ROOT / "scripts" / "frozen_ui_check.py").read_text(encoding="utf-8")
+    assert gate.index('step("冻结版浏览器 E2E"') > gate.index('step("冻结版冒烟 frozen_smoke"')
+    assert gate.index('step("冻结版浏览器 E2E"') < gate.index('打包 PyInstaller（MCP 控制台产物）')
+    assert '"--output", os.path.join(tmp, "frozen-ui-evidence")' in gate
+    assert "from app.service import free_port" in src and "port = free_port()" in src
+    assert 'KANBAN_DATA_DIR=str(data_dir)' in src and 'KANBAN_NO_WINDOW="1"' in src
+    assert "owns_instance(health, data_dir)" in src
+    assert '"taskkill", "/F", "/T", "/PID"' in src
+    assert '"pageerror"' in src and '"console"' in src and '"response"' in src
+    assert 'page.screenshot(path=str(path), full_page=True)' in src
+    assert 'path = output / "results.json"' in src
+
+
 def test_agents_md_stays_inside_the_loading_budget():
     """AGENTS.md 必须装进它自己声明的加载预算（文件头写着实测 65536 字节）。
 
@@ -773,7 +848,8 @@ def test_release_gate_step_list_cannot_shrink_silently():
     full_only = ["变异探针 mutation_probe", "场景测试 scenario_test",
                  "发版回归 release_regression", "交付演练 delivery_drill"]
     exe_only = ["生成构建戳", "生成 exe 版本资源", "打包 PyInstaller",
-                "冻结版冒烟 frozen_smoke", "打包 PyInstaller（MCP 控制台产物）", "MCP 冻结版自查"]
+                "冻结版冒烟 frozen_smoke", "冻结版浏览器 E2E",
+                "打包 PyInstaller（MCP 控制台产物）", "MCP 冻结版自查"]
     for group, name in ((always, "两种模式都跑"), (full_only, "--quick 有意跳过（full 才跑）"),
                         (exe_only, "--with-exe 才有")):
         missing = [l for l in group if l not in steps]
@@ -791,6 +867,7 @@ def test_release_gate_step_list_cannot_shrink_silently():
         "只读体检 live_check --mcp": "scripts/live_check.py",
         "真实浏览器 live_ui_check": "scripts/live_ui_check.py",
         "冻结版冒烟 frozen_smoke": "scripts/frozen_smoke.py",
+        "冻结版浏览器 E2E": "scripts/frozen_ui_check.py",
         "MCP 冻结版自查": "scripts/mcp_frozen_smoke.py",
     }
     wrong = {l: steps[l] for l, want in expect.items() if want and want not in (steps.get(l) or "")}

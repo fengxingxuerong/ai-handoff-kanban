@@ -312,6 +312,7 @@ build.bat
 ├── scripts/make_stamp.py   # 打包前生成构建戳（版本条显示的"打包时间"）
 ├── scripts/scenario_test.py # 真实场景测试 32 例（真服务 + 真 MCP + 真实业务数据）
 ├── scripts/frozen_smoke.py # 冻结版自查：启动 dist 里的 exe 真打一遍接口
+├── scripts/frozen_ui_check.py # 冻结版真浏览器写入 E2E：建项目/任务、三视图、截图与清场
 ├── scripts/mcp_server.py   # MCP 服务（stdio）：让 AI 代理直接读写看板
 ├── scripts/bench.py        # 读写性能基准（先量再改）
 ├── build.bat               # 一键打包 exe
@@ -393,11 +394,18 @@ AI 用例默认打本地假端点（`tests/llm_stub.py`，OpenAI 兼容），**�
 
 ```bat
 .venv\Scripts\python.exe scripts\frozen_smoke.py
+rem 真浏览器验证冻结版：隔离数据目录，建项目/任务，切看板/表格/甘特并检查移动端
+.venv\Scripts\python.exe scripts\frozen_ui_check.py
 ```
 
-它验证的是"exe 真能服务"：后端 HTTP 就绪、首页与内嵌前端完整、项目增删读闭环、
+`frozen_smoke` 验证的是"exe 真能服务"：后端 HTTP 就绪、首页与内嵌前端完整、项目增删读闭环、
 跨站请求被拒。打包后没有控制台，后端起不来是静默的，这一步能兜住。
 如果失败，脚本会自动打印应用的启动日志（`%USERPROFILE%\.ai-kanban\startup.log`）。
+
+`frozen_ui_check` 验证的是"用户拿到 exe 后真能操作"：内嵌 JS/CSS 与源码逐字节一致，
+Edge → Chrome → 自带 Chromium 三级降级，真点击创建项目与任务，检查三种任务视图、移动端、
+控制台/请求错误；结束后验证进程树关闭与端口释放。截图和 `results.json` 默认写到
+`dist/frozen-ui-evidence/`，也可用 `--output` 指定留档目录。它不打开桌面窗口、不碰真实数据。
 
 ## 数据与配置说明
 

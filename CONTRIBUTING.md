@@ -24,7 +24,7 @@ python -m venv .venv
 rem 跑测试（pytest 自己起隔离环境，绝不碰 ~/.ai-kanban）
 .venv\Scripts\python.exe -m pytest
 
-rem 发版前的唯一判据（自己起隔离实例；--with-exe 会重新打包并跑冻结版冒烟）
+rem 发版前的唯一判据（自己起隔离实例；--with-exe 会重新打包并跑冻结版冒烟与浏览器 E2E）
 .venv\Scripts\python.exe scripts\ci_local.py
 .venv\Scripts\python.exe scripts\ci_local.py --quick
 .venv\Scripts\python.exe scripts\ci_local.py --with-exe

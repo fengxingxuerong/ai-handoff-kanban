@@ -1,0 +1,128 @@
+{
+  "exe": "D:\\lo\\项目任务看板\\dist\\AI交接看板.exe",
+  "sha256": "b7de90964856504ec48ece737f90f5fd95b50af81ba8d8507c422bca99e49286",
+  "base_url": "http://127.0.0.1:10900",
+  "data_dir": "C:\\Users\\ADMIN~1\\AppData\\Local\\Temp\\kanban-frozen-ui-uyven22b",
+  "output": "D:\\lo\\项目任务看板\\DELIVERY\\2026-11-26-冻结版浏览器E2E",
+  "checks": [
+    {
+      "name": "同路径残留进程已清场",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "后端就绪且数据目录自证是本轮实例",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "首页引用内嵌 JS/CSS",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "内嵌 11 个 JS/CSS 与仓库逐字节一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "冻结版首页可交互",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "仪表盘真渲染出内容",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "浏览器创建项目并更新总览",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "创建回执能从接口读回",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "项目字段真入库",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "浏览器创建任务并更新看板",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "任务回执能从接口读回",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "任务字段真入库",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "表格视图显示新建任务",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "表格状态徽章有样式",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "表格视图隐藏看板与甘特",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "甘特视图显示新建任务",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "甘特视图隐藏看板与表格",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "移动端仍停在当前项目甘特",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "移动端甘特不横向溢出页面",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "全程无 JS 错误 / 非预期请求失败",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exe 进程树已关闭且端口已释放",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "health": {
+    "ok": true,
+    "data_file": "C:\\Users\\ADMIN~1\\AppData\\Local\\Temp\\kanban-frozen-ui-uyven22b\\projects.json",
+    "version": "1.12.0",
+    "build_time": "2026-11-26 02:21",
+    "frozen": true
+  },
+  "browser_channel": "msedge",
+  "browser_errors": [],
+  "cleanup_errors": [],
+  "cleaned": true,
+  "data_dir_removed": true,
+  "passed": 21,
+  "failed": 0
+}
