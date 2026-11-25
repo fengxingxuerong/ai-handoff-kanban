@@ -112,6 +112,273 @@ function showOverview() {
 // 列内排序（只影响显示，不动数据顺序 —— 数据顺序由新建/更新的时间决定）
 let taskSortMode = "default";
 try { taskSortMode = localStorage.getItem("kanban-task-sort") || "default"; } catch (e) {}
+let taskViewMode = "board";
+try {
+  const savedView = localStorage.getItem("kanban-task-view") || "board";
+  if (["board", "table", "gantt"].includes(savedView)) taskViewMode = savedView;
+} catch (e) {}
+let ganttState = null;
+
+function setTaskView(mode) {
+  if (!["board", "table", "gantt"].includes(mode)) return;
+  taskViewMode = mode;
+  try { localStorage.setItem("kanban-task-view", mode); } catch (e) {}
+  applyTaskView();
+  if (current) renderDetail();
+}
+
+function applyTaskView() {
+  ["board", "table", "gantt"].forEach(mode => {
+    const tab = document.getElementById("task-view-tab-" + mode);
+    const panel = document.getElementById("task-view-" + mode);
+    if (tab) {
+      tab.setAttribute("aria-selected", String(mode === taskViewMode));
+      tab.tabIndex = mode === taskViewMode ? 0 : -1;
+    }
+    if (panel) panel.hidden = mode !== taskViewMode;
+  });
+}
+
+function clearTaskFilters() {
+  taskQuery = "";
+  taskAgentFilter = "";
+  colPageSize = TASK_PAGE_STEP;
+  const q = document.getElementById("task-search");
+  const af = document.getElementById("task-agent-filter");
+  if (q) q.value = "";
+  if (af) af.value = "";
+  if (current) renderDetail();
+}
+
+function taskDependencySummary(task) {
+  const deps = task.depends_on || [];
+  let waiting = 0;
+  deps.forEach(id => {
+    const dep = (current.tasks || []).find(t => t.id === id);
+    if (!dep || dep.status !== "已完成") waiting += 1;
+  });
+  return { total: deps.length, waiting };
+}
+
+function renderTaskListMore(containerId, total) {
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  box.innerHTML = "";
+  if (total <= colPageSize) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn small more-tasks";
+  btn.textContent = `还有 ${total - colPageSize} 条，点此加载更多`;
+  btn.setAttribute("data-act", "loadMoreTasks");
+  box.appendChild(btn);
+}
+
+function renderTaskTable(tasks) {
+  const body = document.getElementById("task-table-body");
+  if (!body) return;
+  body.innerHTML = "";
+  tasks.slice(0, colPageSize).forEach(t => {
+    const dep = taskDependencySummary(t);
+    const tr = document.createElement("tr");
+    tr.dataset.taskId = t.id;
+    tr.innerHTML = `
+      <td><button type="button" class="task-title-button" data-act="openTask" data-arg="${esc(t.id)}">${esc(t.title)}</button></td>
+      <td><span class="badge st-${taskStCls(t.status)}">${esc(t.status)}</span></td>
+      <td><span class="tag2 pri-${priCls(t.priority)}">${esc(t.priority)}</span></td>
+      <td>${esc(t.agent || "—")}</td>
+      <td>${esc(t.due_date || "—")}</td>
+      <td>${esc(t.milestone || "—")}</td>
+      <td>${dep.total ? `${dep.total} 条${dep.waiting ? ` · 等 ${dep.waiting}` : " · 已就绪"}` : "—"}</td>
+      <td>${esc(t.updated_at || "—")}</td>`;
+    body.appendChild(tr);
+  });
+  renderTaskListMore("task-table-more", tasks.length);
+}
+
+function parseTaskDate(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  let d;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const [y, m, day] = text.split("-").map(Number);
+    d = new Date(y, m - 1, day, 12, 0, 0, 0);
+  } else {
+    d = new Date(text.replace(" ", "T"));
+  }
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
+}
+
+function addDays(d, days) {
+  const out = new Date(d);
+  out.setDate(out.getDate() + days);
+  return out;
+}
+
+function taskSchedule(task) {
+  const due = parseTaskDate(task.due_date);
+  if (!due) return null;
+  const created = parseTaskDate(task.created_at);
+  const start = created && created < due ? startOfDay(created) : startOfDay(due);
+  const end = created && created > due ? startOfDay(created) : addDays(startOfDay(due), 1);
+  return { start, end };
+}
+
+function shortDate(d) {
+  return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function ganttTimelineLeft(plot, ratio) {
+  const labelWidth = parseFloat(getComputedStyle(plot).getPropertyValue("--gantt-label-width")) || 0;
+  return labelWidth + (plot.clientWidth - labelWidth) * ratio;
+}
+
+function renderTaskGantt(tasks) {
+  const rowsBox = document.getElementById("gantt-rows");
+  const axis = document.getElementById("gantt-axis");
+  const plot = document.getElementById("gantt-plot");
+  const unscheduledBox = document.getElementById("gantt-unscheduled");
+  if (!rowsBox || !axis || !plot || !unscheduledBox) return;
+  rowsBox.innerHTML = "";
+  axis.innerHTML = "";
+  unscheduledBox.innerHTML = "";
+  ganttState = null;
+  const visible = tasks.slice(0, colPageSize);
+  const scheduled = [];
+  const unscheduled = [];
+  visible.forEach(t => {
+    const range = taskSchedule(t);
+    if (range) scheduled.push({ task: t, ...range });
+    else unscheduled.push(t);
+  });
+  document.getElementById("gantt-summary").textContent =
+    `已排期 ${scheduled.length} · 待排期 ${unscheduled.length} · 显示 ${visible.length}/${tasks.length}`;
+
+  if (scheduled.length) {
+    plot.hidden = false;
+    let min = new Date(Math.min(...scheduled.map(x => x.start.getTime())));
+    let max = new Date(Math.max(...scheduled.map(x => x.end.getTime())));
+    min = addDays(min, -1);
+    max = addDays(max, 1);
+    const totalDays = Math.max(1, Math.round((max - min) / 86400000));
+    const width = Math.max(720, Math.min(2600, 160 + totalDays * 16));
+    plot.style.width = width + "px";
+    const tickCount = Math.min(6, totalDays + 1);
+    for (let i = 0; i < tickCount; i++) {
+      const ratio = tickCount === 1 ? 0 : i / (tickCount - 1);
+      const tick = document.createElement("span");
+      tick.className = "gantt-tick";
+      tick.style.left = (ratio * 100) + "%";
+      tick.style.transform = i === 0 ? "translateX(0)" : i === tickCount - 1 ? "translateX(-100%)" : "translateX(-50%)";
+      tick.textContent = shortDate(new Date(min.getTime() + ratio * (max - min)));
+      axis.appendChild(tick);
+    }
+    scheduled.forEach(({ task, start, end }) => {
+      const row = document.createElement("div");
+      row.className = "gantt-row";
+      row.dataset.taskId = task.id;
+      const left = ((start - min) / (max - min)) * 100;
+      const right = ((end - min) / (max - min)) * 100;
+      const barWidth = Math.max(0.04, right - left);
+      const dep = taskDependencySummary(task);
+      const isOverdue = task.status !== "已完成" && startOfDay(new Date()) >= end;
+      row.innerHTML = `
+        <div class="gantt-label"><span>${esc(task.title)}</span><small>${esc(task.status)}${dep.total ? ` · 前置 ${dep.total}` : ""}</small></div>
+        <div class="gantt-track">
+          <button type="button" class="gantt-bar st-${taskStCls(task.status)}${isOverdue ? " is-overdue" : ""}"
+            data-act="openTask" data-arg="${esc(task.id)}" style="left:${left}%;width:${barWidth}%"
+            aria-label="${esc(task.title)}，${esc(shortDate(start))} 至 ${esc(shortDate(addDays(end, -1)))}">${esc(shortDate(start))}</button>
+        </div>`;
+      rowsBox.appendChild(row);
+    });
+    const today = startOfDay(new Date());
+    const todayRatio = today >= min && today <= max ? (today - min) / (max - min) : null;
+    if (todayRatio !== null) {
+      const line = document.createElement("div");
+      line.className = "gantt-today-line";
+      line.style.left = ganttTimelineLeft(plot, todayRatio) + "px";
+      plot.appendChild(line);
+    }
+    ganttState = { scheduled, min, max, todayRatio };
+    requestAnimationFrame(drawGanttLinks);
+  } else {
+    plot.hidden = true;
+  }
+
+  if (unscheduled.length) {
+    const title = document.createElement("div");
+    title.className = "gantt-unscheduled-title";
+    title.textContent = `待排期 · ${unscheduled.length} 条（没有截止日期）`;
+    unscheduledBox.appendChild(title);
+    const list = document.createElement("div");
+    list.className = "gantt-unscheduled-list";
+    unscheduled.forEach(t => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "task-title-button";
+      btn.dataset.act = "openTask";
+      btn.dataset.arg = t.id;
+      btn.textContent = t.title;
+      list.appendChild(btn);
+    });
+    unscheduledBox.appendChild(list);
+  }
+  renderTaskListMore("gantt-more", tasks.length);
+}
+
+function drawGanttLinks() {
+  const svg = document.getElementById("gantt-links");
+  const plot = document.getElementById("gantt-plot");
+  const rowsBox = document.getElementById("gantt-rows");
+  if (!svg || !plot || !rowsBox || !ganttState || plot.hidden) return;
+  const plotRect = plot.getBoundingClientRect();
+  const positions = {};
+  ganttState.scheduled.forEach(({ task }) => {
+    const row = [...rowsBox.children].find(el => el.dataset.taskId === task.id);
+    const track = row && row.querySelector(".gantt-track");
+    const bar = row && row.querySelector(".gantt-bar");
+    if (!track || !bar) return;
+    const trackRect = track.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+    positions[task.id] = {
+      x1: barRect.left - plotRect.left,
+      x2: barRect.right - plotRect.left,
+      y: barRect.top - plotRect.top + barRect.height / 2,
+      trackX: trackRect.left - plotRect.left,
+    };
+  });
+  svg.setAttribute("width", String(plotRect.width));
+  svg.setAttribute("height", String(plotRect.height));
+  svg.innerHTML = '<defs><marker id="gantt-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-faint)"></path></marker></defs>';
+  const todayLine = plot.querySelector(".gantt-today-line");
+  if (todayLine && ganttState.todayRatio !== null) {
+    todayLine.style.left = ganttTimelineLeft(plot, ganttState.todayRatio) + "px";
+  }
+  ganttState.scheduled.forEach(({ task }) => {
+    const target = positions[task.id];
+    if (!target) return;
+    (task.depends_on || []).forEach(depId => {
+      const source = positions[depId];
+      const x1 = source ? source.x2 : target.trackX + 4;
+      const y1 = source ? source.y : target.y - 10;
+      const mid = x1 + (target.x1 - x1) / 2;
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${x1} ${y1} H ${mid} V ${target.y} H ${target.x1 - 3}`);
+      path.setAttribute("class", source ? "gantt-dep-link" : "gantt-dep-link is-missing");
+      path.setAttribute("marker-end", "url(#gantt-arrow)");
+      path.dataset.from = depId;
+      path.dataset.to = task.id;
+      svg.appendChild(path);
+    });
+  });
+}
+
+window.addEventListener("resize", () => {
+  if (taskViewMode === "gantt") requestAnimationFrame(drawGanttLinks);
+});
 
 // ============ 任务搜索 / 负责人筛选 / 列内分页（2026-11-03） ============
 // 实测有 1500 条任务的看板：五个列一次全渲染，滚动卡、切项目慢。
@@ -123,6 +390,7 @@ let colPageSize = 50;
 const TASK_PAGE_STEP = 50;
 
 (function bindTaskFilters() {
+  applyTaskView();
   const q = document.getElementById("task-search");
   const af = document.getElementById("task-agent-filter");
   if (q) q.addEventListener("input", () => {
@@ -134,6 +402,20 @@ const TASK_PAGE_STEP = 50;
     taskAgentFilter = af.value;
     colPageSize = TASK_PAGE_STEP;
     if (current) renderDetail();
+  });
+  const tabs = [...document.querySelectorAll('[role="tab"][data-act="setTaskView"]')];
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("keydown", e => {
+      let next = index;
+      if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+      else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = tabs.length - 1;
+      else return;
+      e.preventDefault();
+      tabs[next].focus();
+      setTaskView(tabs[next].dataset.arg);
+    });
   });
 })();
 
@@ -223,13 +505,20 @@ function renderDetail() {
   refreshAgentFilterOptions(allTasks);
   const board = document.getElementById("kanban-board");
   const boardEmpty = document.getElementById("kanban-empty");
-  if (board) board.style.display = allTasks.length ? "" : "none";
+  const filterEmpty = document.getElementById("task-filter-empty");
+  if (board) board.style.display = allTasks.length && taskViewMode === "board" ? "" : "none";
   if (boardEmpty) boardEmpty.hidden = allTasks.length > 0;
+  if (filterEmpty) filterEmpty.hidden = allTasks.length === 0 || tasks.length > 0;
+  const clearFilters = document.getElementById("task-clear-filters");
+  if (clearFilters) clearFilters.hidden = !taskQuery && !taskAgentFilter;
   document.getElementById("d-task-total").textContent =
     "共 " + allTasks.length + " 个任务"
     + (tasks.length !== allTasks.length ? " · 筛选后 " + tasks.length : "")
-    + (tasks.length ? "（每列显示前 " + colPageSize + " 条）" : "");
-  const cols = { "待办": "col-todo", "进行中": "col-doing", "待审查": "col-review", "已完成": "col-done", "阻塞": "col-blocked" };
+    + (tasks.length ? (taskViewMode === "board"
+      ? "（每列显示前 " + colPageSize + " 条）"
+      : "（显示前 " + colPageSize + " 条）") : "");
+  if (taskViewMode === "board") {
+    const cols = { "待办": "col-todo", "进行中": "col-doing", "待审查": "col-review", "已完成": "col-done", "阻塞": "col-blocked" };
   const counts = { "待办": 0, "进行中": 0, "待审查": 0, "已完成": 0, "阻塞": 0 };
   const shown = { "待办": 0, "进行中": 0, "待审查": 0, "已完成": 0, "阻塞": 0 };
   const hidden = { "待办": 0, "进行中": 0, "待审查": 0, "已完成": 0, "阻塞": 0 };
@@ -308,7 +597,12 @@ function renderDetail() {
   }
   // 每列折叠入口（只在该列被截断时出现）
   for (const k of Object.keys(cols)) renderTaskColumnMore(cols[k], hidden[k]);
-renderReality();
+  } else if (taskViewMode === "table") {
+    renderTaskTable(tasks);
+  } else {
+    renderTaskGantt(tasks);
+  }
+  renderReality();
   renderGraph();
   renderStats();
 }

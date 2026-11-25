@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-26",
+  "version": "1.12.0",
+  "release_gate": {
+    "command": "PYTEST_XDIST_AUTO_NUM_WORKERS=8 .venv/Scripts/python.exe scripts/ci_local.py --with-exe",
+    "exit_code": 0,
+    "steps_passed": 14,
+    "steps_failed": 0,
+    "pytest_collected": 1021,
+    "pytest_passed": 1016,
+    "pytest_skipped": 5,
+    "branch_coverage_percent": 92.39,
+    "mutation_probes_killed": 154,
+    "mutation_probes_total": 154,
+    "scenario_passed": 32,
+    "delivery_drill_passed": 21,
+    "live_check_passed": 14,
+    "live_ui_passed": 16,
+    "gui_frozen_smoke_passed": 11,
+    "mcp_frozen_smoke_passed": 10,
+    "build_stamp": "2026-11-26 01:30"
+  },
+  "task_views": {
+    "modes": ["board", "table", "gantt"],
+    "shared_controls": ["search", "agent filter", "sort", "pagination"],
+    "gantt": {
+      "range": "created_at to due_date",
+      "unscheduled_tasks": "listed separately",
+      "dependencies": "solid for visible prerequisites, dashed for filtered or unscheduled prerequisites",
+      "alignment": "ticks, today line, bars and dependency links share the timeline track"
+    },
+    "accessibility": {
+      "keyboard_tabs": true,
+      "arrow_home_end": true,
+      "view_persistence": true,
+      "axe_wcag_aa_violations": 0,
+      "mobile_width": 390
+    },
+    "full_e2e_passed": 89,
+    "new_e2e_passed": 5,
+    "new_mutation_probes": 7
+  },
+  "screenshots": [
+    {
+      "path": "screenshots/table-desktop.png",
+      "size": [1440, 1000],
+      "sha256": "c3ec208aaf940f2c902e33c40675f0a206aaaeb6644cea7e745a63deffab0faa"
+    },
+    {
+      "path": "screenshots/gantt-desktop.png",
+      "size": [1440, 1000],
+      "sha256": "df9571335264d87d142543b5f002f760d4c3c4ed8c164633a7971f6f72df5ef7"
+    },
+    {
+      "path": "screenshots/gantt-mobile.png",
+      "size": [390, 844],
+      "sha256": "041cae02f0974e490633125f4698a4f1ea50edf74a0887b5e8d855bfc8e80d2d"
+    }
+  ],
+  "review": {
+    "material_findings_fixed": 4,
+    "timeline_alignment_fix_reviewed": true,
+    "final_disposition": "pass"
+  },
+  "not_verified": [
+    "Native window show/hide/close lifecycle was not exercised in a real desktop session.",
+    "Fault injection does not prove power-loss durability.",
+    "Automated accessibility scanning does not replace manual screen-reader review."
+  ]
+}

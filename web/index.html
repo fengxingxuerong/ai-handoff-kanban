@@ -253,16 +253,22 @@
           <div id="ms-body"></div>
         </div>
         <div class="panel" id="kanban-panel" style="margin-bottom:0">
-          <h3><button type="button" class="panel-collapse-btn" data-act="togglePanel">🗃 任务看板</button>
+          <h3><button type="button" class="panel-collapse-btn" data-act="togglePanel">🗃 任务</button>
             <span class="board-tools" style="margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; min-width:0; max-width:100%; text-transform:none; letter-spacing:0; font-weight:400">
+              <div class="task-view-tabs" role="tablist" aria-label="任务视图">
+                <button type="button" id="task-view-tab-board" data-act="setTaskView" data-arg="board" role="tab" aria-controls="task-view-board" aria-selected="true" tabindex="0">看板</button>
+                <button type="button" id="task-view-tab-table" data-act="setTaskView" data-arg="table" role="tab" aria-controls="task-view-table" aria-selected="false" tabindex="-1">表格</button>
+                <button type="button" id="task-view-tab-gantt" data-act="setTaskView" data-arg="gantt" role="tab" aria-controls="task-view-gantt" aria-selected="false" tabindex="-1">甘特</button>
+              </div>
               <input id="task-search" placeholder="搜索任务…" aria-label="搜索任务"
                 style="font-size:12px;padding:3px 8px;width:min(130px,42vw);min-width:60px;max-width:100%" autocomplete="off">
               <select id="task-agent-filter" aria-label="按负责人筛选"
                 style="font-size:12px;padding:2px 6px;max-width:45vw" title="按负责 AI 筛选">
                 <option value="">全部负责人</option>
               </select>
+              <button type="button" id="task-clear-filters" class="btn small" data-act="clearTaskFilters" hidden>清除筛选</button>
               <span style="color:var(--text-faint)" id="d-task-total"></span>
-              <select id="task-sort" style="font-size:12px; padding:2px 6px" title="列内排序（只影响显示，不改数据顺序）">
+              <select id="task-sort" style="font-size:12px; padding:2px 6px" title="任务排序（只影响显示，不改数据顺序）">
                 <option value="default">默认顺序</option>
                 <option value="priority">按优先级</option>
                 <option value="due">按截止日期</option>
@@ -270,33 +276,63 @@
               </select>
             </span>
           </h3>
-          <div class="kanban" id="kanban-board">
-            <div class="kcol k-todo">
-              <div class="khead"><span class="dot"></span>待办<span class="n" id="c-todo">0</span></div>
-              <div id="col-todo"></div>
+          <div id="task-view-board" class="task-view-panel" role="tabpanel" aria-labelledby="task-view-tab-board">
+            <div class="kanban" id="kanban-board">
+              <div class="kcol k-todo">
+                <div class="khead"><span class="dot"></span>待办<span class="n" id="c-todo">0</span></div>
+                <div id="col-todo"></div>
+              </div>
+              <div class="kcol k-doing">
+                <div class="khead"><span class="dot"></span>进行中<span class="n" id="c-doing">0</span></div>
+                <div id="col-doing"></div>
+              </div>
+              <div class="kcol k-review">
+                <div class="khead"><span class="dot"></span>待审查<span class="n" id="c-review">0</span></div>
+                <div id="col-review"></div>
+              </div>
+              <div class="kcol k-done">
+                <div class="khead"><span class="dot"></span>已完成<span class="n" id="c-done">0</span></div>
+                <div id="col-done"></div>
+              </div>
+              <div class="kcol k-blocked">
+                <div class="khead"><span class="dot"></span>阻塞<span class="n" id="c-blocked">0</span></div>
+                <div id="col-blocked"></div>
+              </div>
             </div>
-            <div class="kcol k-doing">
-              <div class="khead"><span class="dot"></span>进行中<span class="n" id="c-doing">0</span></div>
-              <div id="col-doing"></div>
+          </div>
+          <div id="task-view-table" class="task-view-panel" role="tabpanel" aria-labelledby="task-view-tab-table" hidden>
+            <div class="task-table-scroll">
+              <table class="task-table" aria-label="任务表格视图">
+                <thead><tr><th scope="col">任务</th><th scope="col">状态</th><th scope="col">优先级</th><th scope="col">负责人</th><th scope="col">截止</th><th scope="col">里程碑</th><th scope="col">前置</th><th scope="col">更新</th></tr></thead>
+                <tbody id="task-table-body"></tbody>
+              </table>
             </div>
-            <div class="kcol k-review">
-              <div class="khead"><span class="dot"></span>待审查<span class="n" id="c-review">0</span></div>
-              <div id="col-review"></div>
+            <div id="task-table-more"></div>
+          </div>
+          <div id="task-view-gantt" class="task-view-panel" role="tabpanel" aria-labelledby="task-view-tab-gantt" hidden>
+            <div class="gantt-summary" id="gantt-summary"></div>
+            <div class="gantt-legend"><span><i class="gantt-line solid"></i>已显示前置</span><span><i class="gantt-line dashed"></i>前置被筛选或未排期</span><span><i class="gantt-today"></i>今天</span></div>
+            <div class="gantt-scroll" id="gantt-scroll">
+              <div class="gantt-plot" id="gantt-plot">
+                <div class="gantt-axis" id="gantt-axis"></div>
+                <div class="gantt-rows" id="gantt-rows"></div>
+                <svg class="gantt-links" id="gantt-links" aria-hidden="true">
+                  <defs><marker id="gantt-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-faint)"></path></marker></defs>
+                </svg>
+              </div>
             </div>
-            <div class="kcol k-done">
-              <div class="khead"><span class="dot"></span>已完成<span class="n" id="c-done">0</span></div>
-              <div id="col-done"></div>
-            </div>
-            <div class="kcol k-blocked">
-              <div class="khead"><span class="dot"></span>阻塞<span class="n" id="c-blocked">0</span></div>
-              <div id="col-blocked"></div>
-            </div>
+            <div class="gantt-unscheduled" id="gantt-unscheduled"></div>
+            <div id="gantt-more"></div>
           </div>
           <div class="kanban-empty" id="kanban-empty" hidden>
             <div class="ke-icon">🗃️</div>
             <div class="ke-title">还没有任务</div>
             <div class="ke-hint">把下一件事写进来，交接时智能体才知道从哪开始。</div>
             <button class="btn primary" data-act="openTaskModal">＋ 新建第一个任务</button>
+          </div>
+          <div class="task-filter-empty" id="task-filter-empty" hidden>
+            <div>没有符合当前搜索或负责人筛选的任务。</div>
+            <button class="btn small" type="button" data-act="clearTaskFilters">清除筛选</button>
           </div>
         </div>
       </div>

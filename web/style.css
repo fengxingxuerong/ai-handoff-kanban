@@ -316,10 +316,12 @@ header {
 }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .st-规划中 { color: var(--gray); background: color-mix(in srgb, var(--gray) 12%, transparent); }
+.st-待办 { color: var(--gray); background: color-mix(in srgb, var(--gray) 12%, transparent); }
 .st-进行中 { color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); }
 .st-已暂停 { color: var(--orange); background: color-mix(in srgb, var(--orange) 12%, transparent); }
 .st-待审查 { color: var(--purple); background: color-mix(in srgb, var(--purple) 12%, transparent); }
 .st-已完成 { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.st-阻塞 { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
 .pr-高 { color: var(--red); }
 .pr-中 { color: var(--orange); }
 .pr-低 { color: var(--gray); }
@@ -1567,6 +1569,85 @@ header { padding: 10px 20px; gap: 12px; }
 .kanban-empty .ke-icon { font-size: 30px; margin-bottom: 8px; }
 .kanban-empty .ke-title { font-size: 14px; font-weight: 650; color: var(--text); }
 .kanban-empty .ke-hint { font-size: 12px; color: var(--text-faint); margin: 6px 0 14px; }
+
+/* 任务视图：看板 / 表格 / 甘特共用同一组筛选与排序 */
+.task-view-tabs {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-soft);
+}
+.task-view-tabs button {
+  min-height: 32px; padding: 4px 10px; border: 0; border-radius: var(--r-xs);
+  background: transparent; color: var(--text-dim); font: inherit; font-size: 12px; cursor: pointer;
+}
+.task-view-tabs button[aria-selected="true"] { background: var(--card); color: var(--accent); font-weight: 650; }
+.task-view-tabs button:hover { color: var(--text); }
+.task-view-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.task-view-panel[hidden] { display: none; }
+.task-table-scroll { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--r-md); }
+.task-table { width: 100%; min-width: 900px; border-collapse: collapse; font-size: 12px; }
+.task-table th {
+  position: sticky; top: 0; z-index: 1; padding: 9px 10px; text-align: left;
+  background: var(--bg-soft); color: var(--text-dim); font-weight: 600; white-space: nowrap;
+}
+.task-table td { padding: 9px 10px; border-top: 1px solid var(--border-soft); vertical-align: middle; white-space: nowrap; }
+.task-table tbody tr:hover { background: var(--card-hover); }
+.task-title-button {
+  max-width: 320px; min-height: 24px; padding: 0; border: 0; background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.task-title-button:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.task-title-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+.task-filter-empty { padding: 28px 16px; text-align: center; color: var(--text-dim); border: 1px dashed var(--border-soft); border-radius: var(--r-md); }
+.task-filter-empty .btn { margin-top: 10px; }
+.gantt-summary { margin-bottom: 8px; color: var(--text-dim); font-size: 12px; }
+.gantt-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; color: var(--text-faint); font-size: 11px; }
+.gantt-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gantt-line { display: inline-block; width: 22px; height: 0; border-top: 1px solid var(--text-faint); }
+.gantt-line.dashed { border-top-style: dashed; }
+.gantt-today { display: inline-block; width: 1px; height: 14px; background: var(--accent); }
+.gantt-scroll { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--r-md); }
+.gantt-plot {
+  --gantt-label-width: 210px;
+  position: relative; min-height: 80px; background-color: var(--card);
+  background-image: repeating-linear-gradient(to right, var(--border-soft) 0, var(--border-soft) 1px, transparent 1px, transparent 48px);
+}
+.gantt-axis { position: relative; height: 30px; margin-left: var(--gantt-label-width); width: calc(100% - var(--gantt-label-width)); border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.gantt-axis::before { content: "任务"; position: absolute; right: calc(100% + 10px); top: 8px; color: var(--text-faint); font-size: 11px; }
+.gantt-tick { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+.gantt-row { display: grid; grid-template-columns: var(--gantt-label-width) minmax(0, 1fr); min-height: 42px; border-bottom: 1px solid var(--border-soft); }
+.gantt-label { position: relative; z-index: 4; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 10px; background: var(--card); border-right: 1px solid var(--border-soft); min-width: 0; }
+.gantt-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.gantt-label small { color: var(--text-faint); font-size: 10.5px; }
+.gantt-track { position: relative; min-width: 0; }
+.gantt-bar {
+  position: absolute; z-index: 4; top: 8px; height: 26px; min-width: 2px; padding: 0; text-indent: 6px;
+  border: 1px solid var(--border); border-radius: var(--r-xs); background: var(--bg-soft); color: var(--text);
+  font: inherit; font-size: 11px; line-height: 24px; text-align: left; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.gantt-bar:hover { filter: brightness(1.08); }
+.gantt-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gantt-bar.st-待办 { border-color: var(--gray); background: color-mix(in srgb, var(--gray) 22%, var(--card)); }
+.gantt-bar.st-进行中 { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 22%, var(--card)); }
+.gantt-bar.st-待审查 { border-color: var(--purple); background: color-mix(in srgb, var(--purple) 22%, var(--card)); }
+.gantt-bar.st-已完成 { border-color: var(--green); background: color-mix(in srgb, var(--green) 22%, var(--card)); }
+.gantt-bar.st-阻塞 { border-color: var(--red); background: color-mix(in srgb, var(--red) 22%, var(--card)); }
+.gantt-bar.is-overdue { outline: 2px solid var(--red); outline-offset: 1px; }
+.gantt-links { position: absolute; z-index: 3; inset: 0; overflow: visible; pointer-events: none; }
+.gantt-dep-link { fill: none; stroke: var(--text-faint); stroke-width: 1.2; }
+.gantt-dep-link.is-missing { stroke-dasharray: 4 3; }
+.gantt-today-line { position: absolute; z-index: 2; top: 30px; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; }
+.gantt-unscheduled { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--border-soft); border-radius: var(--r-md); }
+.gantt-unscheduled-title { margin-bottom: 8px; color: var(--text-dim); font-size: 12px; }
+.gantt-unscheduled-list { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.gantt-unscheduled-list .task-title-button { max-width: 240px; }
+@media (max-width: 700px) {
+  .task-view-tabs { width: 100%; }
+  .task-view-tabs button { flex: 1; }
+  .gantt-plot { --gantt-label-width: 140px; }
+  .task-table th, .task-table td { padding: 8px; }
+}
 
 /* ============================================================================
    2026-11-09 体感轮（第一批：可读性 / 横幅一致性 / 触屏可发现性 / 动效降级）

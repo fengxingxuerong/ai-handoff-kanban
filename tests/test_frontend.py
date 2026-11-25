@@ -112,6 +112,20 @@ def test_kanban_drag_and_drop():
     assert "moveTaskTo" in HTML, "缺拖拽落点处理函数"
 
 
+def test_task_view_tabs_and_renderers_are_wired():
+    for mode in ("board", "table", "gantt"):
+        assert f'id="task-view-tab-{mode}"' in HTML
+        assert f'id="task-view-{mode}"' in HTML
+        assert f'data-act="setTaskView" data-arg="{mode}"' in HTML
+    assert 'role="tablist" aria-label="任务视图"' in HTML
+    assert "function setTaskView(" in HTML
+    assert "function renderTaskTable(" in HTML
+    assert "function renderTaskGantt(" in HTML
+    assert "setTaskView" in ACTIONS_KEYS
+    assert "openTask" in ACTIONS_KEYS
+    assert "clearTaskFilters" in ACTIONS_KEYS
+
+
 def test_data_import_export_ui():
     """导入导出按钮存在且注册进 ACTIONS"""
     assert 'data-act="exportData"' in HTML

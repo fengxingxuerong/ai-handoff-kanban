@@ -22,7 +22,7 @@
 2. 存活不等于"测试写错了"，也可能是"这条规则确实没被测到"—— 两者都要补断言，
    补完再跑一次本脚本自证（存活 → 被杀）才闭环。
 3. 默认的**并行模式**只改每个 worker 的沙箱副本，真工作区全程只读（比串行版更
-   干净：mtime 不再被 147 次注入/还原扰动，frozen_smoke 的假红源头被拔掉）；
+   干净：mtime 不再被 154 次注入/还原扰动，frozen_smoke 的假红源头被拔掉）；
    串行模式（`--workers 0`）才改本地工作区文件，跑完一定还原（内存备份 + finally，
    不依赖 git），而且**内容与 mtime 都要还原**（见 `_restore_mtime`）。
 """
@@ -1398,6 +1398,62 @@ MUTATIONS: list[dict] = [
         "new": "    def _clean_blocked_reason(cls, v):\n        if v is None:\n            return \"\"\n        if False:",
         "why": "阻塞原因重新接收非字符串：整数触发 500，空容器被静默丢弃",
         "tests": ["tests/test_reference_kanban_contracts.py::test_task_before_validators_reject_non_string_values"],
+    },
+    {
+        "id": "task_table_ignores_filters",
+        "file": "web/js-detail.js",
+        "old": "  tasks.slice(0, colPageSize).forEach(t => {",
+        "new": "  (current.tasks || []).slice(0, colPageSize).forEach(t => {",
+        "why": "表格视图绕过搜索/负责人筛选：看板只剩一条，表格仍摊开全部任务",
+        "tests": ["tests/test_frontend_e2e.py::test_task_table_view_filters_sorts_and_opens_task"],
+    },
+    {
+        "id": "gantt_drops_unscheduled",
+        "file": "web/js-detail.js",
+        "old": "    else unscheduled.push(t);",
+        "new": "    else {}",
+        "why": "甘特视图静默丢掉没有截止日期的任务：用户以为任务消失了",
+        "tests": ["tests/test_frontend_e2e.py::test_task_gantt_view_shows_dependencies_and_unscheduled_tasks"],
+    },
+    {
+        "id": "task_view_panels_stay_visible",
+        "file": "web/js-detail.js",
+        "old": "    if (panel) panel.hidden = mode !== taskViewMode;",
+        "new": "    if (panel) panel.hidden = false;",
+        "why": "视图切换只改 tab 外观不隐藏旧面板：看板/表格/甘特同时显示",
+        "tests": ["tests/test_frontend_e2e.py::test_task_table_view_filters_sorts_and_opens_task"],
+    },
+    {
+        "id": "gantt_overdue_boundary_late",
+        "file": "web/js-detail.js",
+        "old": "      const isOverdue = task.status !== \"已完成\" && startOfDay(new Date()) >= end;",
+        "new": "      const isOverdue = task.status !== \"已完成\" && startOfDay(new Date()) > end;",
+        "why": "甘特逾期标记晚一天：昨天到期的任务今天仍不显示逾期",
+        "tests": ["tests/test_frontend_e2e.py::test_gantt_keeps_short_bars_proportional_and_ticks_inside_axis"],
+    },
+    {
+        "id": "gantt_short_bar_inflated",
+        "file": "web/js-detail.js",
+        "old": "      const barWidth = Math.max(0.04, right - left);",
+        "new": "      const barWidth = Math.max(1.2, right - left);",
+        "why": "长跨度甘特把 1 天任务画成约 20 天：最小宽度伪造工期并带偏依赖线",
+        "tests": ["tests/test_frontend_e2e.py::test_gantt_keeps_short_bars_proportional_and_ticks_inside_axis"],
+    },
+    {
+        "id": "gantt_edge_ticks_clipped",
+        "file": "web/js-detail.js",
+        "old": "      tick.style.transform = i === 0 ? \"translateX(0)\" : i === tickCount - 1 ? \"translateX(-100%)\" : \"translateX(-50%)\";",
+        "new": "      tick.style.transform = \"translateX(-50%)\";",
+        "why": "甘特首尾刻度重新居中：窄屏下日期被左右边界裁切",
+        "tests": ["tests/test_frontend_e2e.py::test_gantt_keeps_short_bars_proportional_and_ticks_inside_axis"],
+    },
+    {
+        "id": "gantt_axis_includes_label_column",
+        "file": "web/style.css",
+        "old": ".gantt-axis { position: relative; height: 30px; margin-left: var(--gantt-label-width); width: calc(100% - var(--gantt-label-width)); border-bottom: 1px solid var(--border); background: var(--bg-soft); }",
+        "new": ".gantt-axis { position: relative; height: 30px; margin-left: 0; width: 100%; border-bottom: 1px solid var(--border); background: var(--bg-soft); }",
+        "why": "甘特刻度重新覆盖任务名列：日期轴与右侧任务条横向错位",
+        "tests": ["tests/test_frontend_e2e.py::test_gantt_keeps_short_bars_proportional_and_ticks_inside_axis"],
     },
 ]
 

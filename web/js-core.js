@@ -426,6 +426,9 @@ const ACTIONS = {
   runSummarize: () => runSummarize(),
   toggleHeaderMenu: (arg, ev, el) => toggleHeaderMenu(el),
   togglePanel: (arg, ev, el) => togglePanel(el),
+  setTaskView: arg => setTaskView(arg),
+  clearTaskFilters: () => clearTaskFilters(),
+  openTask: arg => openTaskModal(arg),
 };
 
 function runAction(name, ev, el) {

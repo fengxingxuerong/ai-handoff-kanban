@@ -242,7 +242,9 @@ from pathlib import Path
 #    本版随体感轮一起补上发版链（ci_local --with-exe 全绿 → 推 main → tag → CI 自动 Release）。
 # 1.11.2（2026-11-25）：开源补盲与协议边界收口。引入 Schemathesis / axe-core / 同类看板契约，
 # 修复 HTTP 422、MCP stdio、桌面端口自证与任务字段类型边界；真实 LLM 5/5 + AI 回归 23/23。
-__version__ = "1.11.2"
+# 1.12.0（2026-11-25）：任务视图增强。详情页新增表格与甘特时间线，复用搜索/负责人筛选/排序/分页；
+# 甘特展示创建到截止区间、无日期任务与依赖关系，补齐键盘、响应式和真实浏览器契约。
+__version__ = "1.12.0"
 
 ROOT = Path(__file__).resolve().parent.parent
 

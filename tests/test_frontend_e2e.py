@@ -928,6 +928,182 @@ def test_task_sort_reorders_cards(ui):
     assert "高优先" in first_after, f"按优先级排序后高优先应在前，实际首张：{first_after}"
 
 
+def test_task_table_view_filters_sorts_and_opens_task(ui):
+    page, api, _ = ui
+    p = make_project(api, "表格视图项目")
+    api.post(f"/api/projects/{p['id']}/tasks", {"title": "高优先表格任务", "priority": "高", "agent": "claude"})
+    api.post(f"/api/projects/{p['id']}/tasks", {"title": "低优先表格任务", "priority": "低", "agent": "codex"})
+    page.reload(wait_until="domcontentloaded")
+    page.click(".pcard:has-text('表格视图项目')")
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+
+    page.click("[data-act='setTaskView'][data-arg='table']")
+    page.wait_for_selector("#task-view-table", state="visible", timeout=10000)
+    assert page.locator("#task-table-body tr").count() == 2
+    badge_bg = page.locator("#task-table-body .badge").first.evaluate("e => getComputedStyle(e).backgroundColor")
+    assert badge_bg not in ("rgba(0, 0, 0, 0)", "transparent"), "任务状态徽章没有样式"
+    assert page.locator("#task-view-tab-table").get_attribute("aria-selected") == "true"
+    assert not page.locator("#kanban-board").is_visible()
+    assert page.locator("#task-view-board").is_hidden()
+    assert page.locator("#task-view-gantt").is_hidden()
+
+    page.fill("#task-search", "低优先")
+    page.wait_for_function("() => document.querySelectorAll('#task-table-body tr').length === 1")
+    assert "低优先表格任务" in page.locator("#task-table-body").inner_text()
+    page.click("#task-table-body [data-act='openTask']")
+    page.wait_for_selector("#task-modal.show", timeout=10000)
+    assert page.input_value("#t-title") == "低优先表格任务"
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#task-modal", state="hidden", timeout=10000)
+
+    page.click("#task-clear-filters")
+    page.wait_for_function("() => document.querySelectorAll('#task-table-body tr').length === 2")
+    page.select_option("#task-sort", "priority")
+    assert "高优先表格任务" in page.locator("#task-table-body tr").first.inner_text()
+    assert_no_axe_violations(axe_wcag_aa(page, "#task-view-table"), "任务表格")
+
+
+def test_task_gantt_view_shows_dependencies_and_unscheduled_tasks(ui):
+    from datetime import date, timedelta
+
+    page, api, _ = ui
+    p = make_project(api, "甘特视图项目")
+    today = date.today()
+    _, first = api.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "前置任务", "due_date": (today + timedelta(days=4)).isoformat()})
+    _, second = api.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "后续任务", "due_date": (today + timedelta(days=9)).isoformat(),
+        "depends_on": [first["id"]]})
+    _, unscheduled = api.post(f"/api/projects/{p['id']}/tasks", {"title": "待排期任务"})
+    page.reload(wait_until="domcontentloaded")
+    page.click(".pcard:has-text('甘特视图项目')")
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+
+    page.click("[data-act='setTaskView'][data-arg='gantt']")
+    page.wait_for_selector("#task-view-gantt", state="visible", timeout=10000)
+    page.wait_for_selector(".gantt-bar", state="visible", timeout=10000)
+    assert page.locator(".gantt-bar").count() == 2
+    assert "待排期任务" in page.locator("#gantt-unscheduled").inner_text()
+    assert unscheduled["title"] in page.locator("#gantt-unscheduled").inner_text()
+    link = page.locator(".gantt-dep-link")
+    assert link.count() == 1
+    assert link.get_attribute("data-from") == first["id"]
+    assert link.get_attribute("data-to") == second["id"]
+    page.fill("#task-search", "后续任务")
+    page.wait_for_function("() => document.querySelectorAll('.gantt-bar').length === 1")
+    missing = page.locator(".gantt-dep-link.is-missing")
+    assert missing.count() == 1
+    assert missing.get_attribute("data-from") == first["id"]
+    page.click("#task-clear-filters")
+    page.wait_for_function("() => document.querySelectorAll('.gantt-bar').length === 2")
+    page.click(f".gantt-bar[data-arg='{second['id']}']")
+    page.wait_for_selector("#task-modal.show", timeout=10000)
+    assert page.input_value("#t-title") == "后续任务"
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#task-modal", state="hidden", timeout=10000)
+    assert_no_axe_violations(axe_wcag_aa(page, "#task-view-gantt"), "甘特视图")
+
+
+def test_gantt_keeps_short_bars_proportional_and_ticks_inside_axis(ui):
+    from datetime import date, timedelta
+
+    page, api, _ = ui
+    p = make_project(api, "甘特刻度项目")
+    today = date.today()
+    _, far = api.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "十年任务", "due_date": (today + timedelta(days=3650)).isoformat()})
+    _, one_day = api.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "一天任务", "due_date": today.isoformat()})
+    _, overdue = api.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "昨天到期", "due_date": (today - timedelta(days=1)).isoformat()})
+    page.reload(wait_until="domcontentloaded")
+    page.click(".pcard:has-text('甘特刻度项目')")
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+    page.click("[data-act='setTaskView'][data-arg='gantt']")
+    page.wait_for_function("() => document.querySelectorAll('.gantt-bar').length === 3")
+
+    metrics = page.evaluate("""ids => {
+      const box = id => document.querySelector(`.gantt-bar[data-arg="${id}"]`).getBoundingClientRect();
+      const axis = document.querySelector('.gantt-axis').getBoundingClientRect();
+      const ticks = [...document.querySelectorAll('.gantt-tick')].map(el => el.getBoundingClientRect());
+      const one = document.querySelector(`.gantt-bar[data-arg="${ids.one}"]`);
+      const oneStyle = getComputedStyle(one);
+      return {
+        oneDayWidth: box(ids.one).width,
+        oneStyleWidth: one.style.width,
+        oneComputedWidth: oneStyle.width,
+        oneMinWidth: oneStyle.minWidth,
+        onePadding: oneStyle.padding,
+        oneLeft: one.style.left,
+        trackWidth: one.parentElement.getBoundingClientRect().width,
+        trackLeft: one.parentElement.getBoundingClientRect().left,
+        trackRight: one.parentElement.getBoundingClientRect().right,
+        firstTickAligned: Math.abs(ticks[0].left - one.parentElement.getBoundingClientRect().left) <= 1,
+        lastTickAligned: Math.abs(ticks[ticks.length - 1].right - one.parentElement.getBoundingClientRect().right) <= 1,
+        todayInsideTrack: (() => {
+          const line = document.querySelector('.gantt-today-line');
+          if (!line) return true;
+          const x = line.getBoundingClientRect().left;
+          return x >= one.parentElement.getBoundingClientRect().left && x <= one.parentElement.getBoundingClientRect().right;
+        })(),
+        todayOverdue: document.querySelector(`.gantt-bar[data-arg="${ids.one}"]`).classList.contains('is-overdue'),
+        overdue: document.querySelector(`.gantt-bar[data-arg="${ids.overdue}"]`).classList.contains('is-overdue'),
+        firstTickInside: ticks[0].left >= axis.left - 0.5,
+        lastTickInside: ticks[ticks.length - 1].right <= axis.right + 0.5
+      };
+    }""", {"one": one_day["id"], "overdue": overdue["id"]})
+    assert metrics["oneDayWidth"] <= 3, metrics
+    assert metrics["todayOverdue"] is False, metrics
+    assert metrics["overdue"] is True, metrics
+    assert metrics["firstTickInside"] and metrics["lastTickInside"], metrics
+    assert metrics["firstTickAligned"] and metrics["lastTickAligned"], metrics
+    assert metrics["todayInsideTrack"], metrics
+
+
+def test_task_view_tabs_support_arrow_keys_and_persist(ui):
+    page, api, _ = ui
+    make_project(api, "视图键盘项目")
+    page.reload(wait_until="domcontentloaded")
+    page.click(".pcard:has-text('视图键盘项目')")
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+    board_tab = page.locator("#task-view-tab-board")
+    board_tab.focus()
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#task-view-tab-table").get_attribute("aria-selected") == "true"
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#task-view-tab-gantt").get_attribute("aria-selected") == "true"
+    page.reload(wait_until="domcontentloaded")
+    page.click(".pcard:has-text('视图键盘项目')")
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+    assert page.locator("#task-view-tab-gantt").get_attribute("aria-selected") == "true"
+    assert page.locator("#task-view-gantt").is_visible()
+
+
+def test_task_views_do_not_overflow_the_mobile_page(ui):
+    from datetime import date, timedelta
+
+    page, api, _ = ui
+    p = make_project(api, "移动视图项目")
+    api.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "移动端任务", "due_date": (date.today() + timedelta(days=2)).isoformat()})
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.reload(wait_until="domcontentloaded")
+    page.click(".pcard:has-text('移动视图项目')")
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+    for view in ("table", "gantt"):
+        page.click(f"[data-act='setTaskView'][data-arg='{view}']")
+        page.wait_for_selector(f"#task-view-{view}", state="visible", timeout=10000)
+        overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow <= 1, f"{view} 视图在 390px 下把整页撑宽了 {overflow}px"
+        if view == "gantt":
+            aligned = page.evaluate("""() => {
+              const tick = document.querySelector('.gantt-tick').getBoundingClientRect();
+              const track = document.querySelector('.gantt-track').getBoundingClientRect();
+              return Math.abs(tick.left - track.left) <= 1;
+            }""")
+            assert aligned, "移动端甘特刻度没有对齐右侧时间轴"
+
+
 def test_saved_view_roundtrip_save_apply_delete(ui):
     """保存筛选为视图 → 切换筛选 → 应用视图恢复 → 删除视图。
     视图菜单是总览卡片的过滤条件快照，保存/应用/删除三条路径都要真的能用。"""
