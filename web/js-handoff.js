@@ -260,7 +260,7 @@ async function exportRepoSnapshot(ev) {
     return;
   }
   // 两步式：第一次只预览，用户看到计划后在同一个按钮上确认。
-  // 用 data-confirm 记状态而不是弹 confirm()（全站零 prompt/confirm，见 test_no_browser_prompt_dialogs_left）
+  // 用 data-confirm 记状态而不是弹系统确认框（全站零原生弹窗，见 test_no_browser_prompt_dialogs_left）
   const armed = btn && btn.dataset.armed === "1";
   // 这是**两步**动作：第一下只预览。必须让菜单留着，否则第二下没地方点
   // （js-core 默认"选完就收起"，靠这个标记放行；收尾时再清掉）。

@@ -244,7 +244,18 @@ from pathlib import Path
 # 修复 HTTP 422、MCP stdio、桌面端口自证与任务字段类型边界；真实 LLM 5/5 + AI 回归 23/23。
 # 1.12.0（2026-11-25）：任务视图增强。详情页新增表格与甘特时间线，复用搜索/负责人筛选/排序/分页；
 # 甘特展示创建到截止区间、无日期任务与依赖关系，补齐键盘、响应式和真实浏览器契约。
-__version__ = "1.12.0"
+# 1.12.1（2026-11-30）：用户视角遗留收口轮（2026-10-28 走查报告 10 条里最后没修的 4 条）。
+# ① 纯空白的名称/标题先 strip 再判 min_length：从前能 201 落成无名卡片，而导入/恢复把它
+#    判「缺名称」丢弃 —— 同一份数据两种口径，导出再导入凭空消失（P2，schemas+fields）。
+# ② 验收标准入参超限从「静默截断」改成 422 说人话（P5）：条数/单条超长在边界拒绝，
+#    HTTP 与 MCP 走同一个 TaskIn 不再两种口径；读路径（导入/老数据自愈）仍限量限长。
+#    顺手把 MCP 分发器对 ValidationError 的回执翻成中文（不再摊 pydantic 英文长句，P6 同型）。
+# ③ 接手页导出默认脱敏 + 与交接包同款开关（P10）：最容易被转发出去的单文件从前是
+#    三条路径里唯一默认带明文的；要明文须显式关，toast 如实说破。
+# ④ 示例 C/D 补完成任务使进度自洽（P4）：0 任务却标 50%/100% 像数据算错。
+# 探针 157→161（blank_name_passes_again / acceptance_still_truncates /
+# page_export_redact_toggle_lost / sample_progress_contradiction_back）。
+__version__ = "1.12.1"
 
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -9,8 +9,12 @@ from fastapi.testclient import TestClient
 # Plane: contract/api/test_non_object_json_body.py, test_issue_read_only_fields.py,
 #        unit/utils/test_order_by_sanitize.py, unit/serializers/test_mass_assignment.py
 # Vikunja: pkg/models/tasks_test.go, task_search_test.go, bulk_task_test.go,
-#          pkg/routes/api/v2/errors_test.go
-# Kanboard: units/Model/TaskCreationModelTest.php, units/Filter/TaskSearchFilterTest.php,
+#          pkg/routes/api/v2/errors_test.go,
+#          task_limits_test.go ("update keeps an existing long title": 存量超长不该阻塞无关更新),
+#          filter_complexity_test.go (本项目没有过滤表达式解析器，搜索是子串匹配 —— 明确不适用)
+# Kanboard: units/Model/TaskCreationModelTest.php, units/Filter/TaskSearchFilterTest.php
+#           (testMatchTitleDescriptionAndComment → journal 也参与搜索；
+#            testMatchTaskId → `#<任务号>` 精确命中),
 #           units/Core/CsvTest.php (CSV is not applicable to this JSON/Markdown exporter)
 
 
@@ -156,6 +160,60 @@ def test_noop_task_patch_does_not_append_a_state_journal(app_client):
     status, after = app_client.patch(f"/api/tasks/{task['id']}", {"title": "保持原样"})
     assert status == 200
     assert after.get("journal", []) == before.get("journal", [])
+
+
+def test_task_search_matches_journal_entries(app_client):
+    """Kanboard TaskSearchFilterTest::testMatchTitleDescriptionAndComment 的对应：
+    评论也参与搜索。本项目对应的是任务的过程记录（journal）—— 用户记得"在记录里写过 X"，
+    标题/描述里没有，就该搜得到；否则过程记录写进去等于进了黑洞。
+    """
+    _, project = app_client.create_project("搜索过程记录项目")
+    pid = project["id"]
+    _, logged = app_client.post(f"/api/projects/{pid}/tasks", {"title": "普通任务"})
+    _, plain = app_client.post(f"/api/projects/{pid}/tasks", {"title": "对照任务"})
+    status, row = app_client.post(f"/api/tasks/{logged['id']}/journal",
+                                  {"text": "排查网关超时，根因是预检 5 秒"})
+    assert status == 201, row
+
+    status, body = app_client.get("/api/search/tasks?q=" + quote("预检"))
+    assert status == 200, body
+    ids = {r["task_id"] for r in body["results"]}
+    assert logged["id"] in ids, "过程记录里的文字没被搜索覆盖"
+    assert plain["id"] not in ids
+
+
+def test_task_search_accepts_hash_task_id(app_client):
+    """Kanboard TaskSearchFilterTest::testMatchTaskId（`#2` 按任务号命中）：
+    任务号在界面与交接里是"一键复制"的，搜索框按 `#<任务号>` 却搜不到 —— 同一口径断了一半。
+    """
+    _, project = app_client.create_project("按任务号搜索项目")
+    pid = project["id"]
+    _, hit = app_client.post(f"/api/projects/{pid}/tasks", {"title": "一号任务"})
+    _, other = app_client.post(f"/api/projects/{pid}/tasks", {"title": "二号任务"})
+
+    status, body = app_client.get("/api/search/tasks?q=" + quote("#" + hit["id"]))
+    assert status == 200, body
+    ids = {r["task_id"] for r in body["results"]}
+    assert ids == {hit["id"]}, f"按任务号应精确命中一条，实际 {ids}"
+
+
+def test_patch_unrelated_field_survives_a_stored_over_long_title(app_client):
+    """Vikunja TestTaskLimits::update keeps an existing long title 的对应：
+    历史/导入留下的超长标题，在只改状态（一个无关字段）时不该被当前 max_length 拦成 422。
+    PATCH 的本意是"未提到的字段沿用盘上值"，那它就不该拿盘上旧值去撞新上限。
+    """
+    import app.main as kanban
+
+    _, project = app_client.create_project("存量超长标题项目")
+    _, task = app_client.post(f"/api/projects/{project['id']}/tasks", {"title": "正常标题"})
+    kanban.mutate_task(task["id"], lambda t, p: t.__setitem__("title", "长" * 260))
+
+    status, body = app_client.patch(f"/api/tasks/{task['id']}", {"status": "进行中"})
+    assert status == 200, f"存量超长标题阻塞了无关字段更新：{status} {body}"
+    assert body["status"] == "进行中"
+    # 存量原值原样保留，不被静默截断
+    _, stored = app_client.get(f"/api/tasks/{task['id']}")
+    assert len(stored["task"]["title"]) == 260
 
 
 def test_internal_error_response_does_not_leak_exception_details(app_client, monkeypatch):

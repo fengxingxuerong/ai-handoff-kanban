@@ -152,11 +152,12 @@
             <button class="btn primary small" data-act="copyHandoffText">📋 复制交接摘要</button>
             <button class="btn small" data-act="copyHandoffMarkdown">📄 复制 Markdown</button>
             <button class="btn small" data-act="openHandoffPackage">📦 完整交接包</button>
-            <button class="btn small" data-act="openAgentsMD">🤖 生成 AGENTS.md</button>
-            <button class="btn small" data-act="openSummarize">📥 会话提炼</button>
+            <button class="btn small" data-act="openAgentsMD">🤖 生成 AGENTS.md<span class="ai-badge" title="调用 AI 生成，通常要等 20 秒以上，并消耗 token">✨AI</span></button>
+            <button class="btn small" data-act="openSummarize">📥 会话提炼<span class="ai-badge" title="调用 AI 解析，约 10–30 秒，并消耗 token">✨AI</span></button>
             <button class="btn small" data-act="copyContextJson" title="机器可读 JSON，供智能体/MCP 直接拉取接手">🧩 上下文 JSON</button>
             <button class="btn small" data-act="loadGitInfo">🌿 代码现状</button>
-            <button class="btn small" data-act="downloadHandoffPage" title="单文件网页，含依赖图与一键复制，离线可用">🖧 接手页 HTML</button>
+            <label class="switch" style="flex-shrink:0" title="导出前自动隐藏 API Key / 令牌 / 密码 / 邮箱（与完整交接包同款）"><input type="checkbox" id="page-redact" checked aria-label="接手页导出时脱敏"><span class="slider"></span></label>
+            <button class="btn small" data-act="downloadHandoffPage" title="单文件网页，含依赖图与一键复制，离线可用；默认脱敏导出，它是整套交接物里最容易被转发出去的那份">🖧 接手页 HTML</button>
           </div>
         </div>
 
@@ -417,22 +418,29 @@
       <div class="field"><label for="t-due">截止日期（可选）</label><input type="date" id="t-due">
         <div style="font-size:11px;color:var(--text-faint);margin-top:4px">设了截止日期，仪表盘会统计临期/逾期，任务卡上也会标出来</div>
       </div>
-      <div class="field"><label for="t-milestone">里程碑（可选）</label><select id="t-milestone"></select>
-        <div style="font-size:11px;color:var(--text-faint);margin-top:4px">把任务归进某个发布节点，详情页会按里程碑分组显示进度</div>
-      </div>
       <div class="field" id="t-blocked-row" style="display:none">
         <label for="t-blocked">阻塞原因（为什么卡着）</label>
         <input id="t-blocked" maxlength="300" placeholder="例如：在等上游接口文档；环境装不上依赖" data-enter="saveTask">
         <div style="font-size:11px;color:var(--text-faint);margin-top:4px">只在「阻塞」状态下保留：恢复其他状态会自动清空（历史留在过程日志里）</div>
       </div>
-      <div class="form-section"><span>验收与关联（会给接手的人看）</span></div>
-      <div class="field"><label for="t-acceptance">验收标准（可选，一行一条——「怎么算完成」写清楚，验收和交接都有据可依）</label><textarea id="t-acceptance" rows="3" placeholder="例如：&#10;全部用例通过&#10;README 补上用法一节"></textarea>
-        <div style="font-size:11px;color:var(--text-faint);margin-top:4px">最多 10 条、单条 120 字；会带进交接包与接手页，接手的人照着验收</div>
-      </div>
-      <div class="field"><label for="t-refs">相关代码位置（可选，逗号分隔）</label><input id="t-refs" placeholder="如 app/main.py:120, tests/test_api.py —— 接手的人不用再翻一遍找在哪改" data-enter="saveTask"></div>
-      <div class="field"><label for="t-deps">前置任务（可选，按住 Ctrl 多选）</label><select id="t-deps" multiple size="4"></select>
-        <div style="font-size:11px;color:var(--text-faint);margin-top:4px">设了前置，交接包与 AGENTS.md 会按依赖排好顺序，AI 也能直接问「现在该做哪个」</div>
-      </div>
+      <!-- 渐进披露（2026-11-30 体验轮）：十二个字段一屏平铺，编辑老任务是又长又平的一面墙。
+           常用字段（标题/描述/状态/优先级/负责 AI/截止）保持直接可见；
+           里程碑 / 验收标准 / 代码位置 / 前置任务四项收进折叠区 —— 有值时 openTaskModal 会自动展开，
+           新建简单任务看到的短表单不再被四项「可选」淹没。 -->
+      <details class="adv-block" id="t-adv">
+        <summary>高级选项：里程碑 · 验收标准 · 代码位置 · 前置任务</summary>
+        <div class="field"><label for="t-milestone">里程碑（可选）</label><select id="t-milestone"></select>
+          <div style="font-size:11px;color:var(--text-faint);margin-top:4px">把任务归进某个发布节点，详情页会按里程碑分组显示进度</div>
+        </div>
+        <div class="form-section"><span>验收与关联（会给接手的人看）</span></div>
+        <div class="field"><label for="t-acceptance">验收标准（可选，一行一条——「怎么算完成」写清楚，验收和交接都有据可依）</label><textarea id="t-acceptance" rows="3" placeholder="例如：&#10;全部用例通过&#10;README 补上用法一节"></textarea>
+          <div style="font-size:11px;color:var(--text-faint);margin-top:4px">最多 10 条、单条 120 字；会带进交接包与接手页，接手的人照着验收</div>
+        </div>
+        <div class="field"><label for="t-refs">相关代码位置（可选，逗号分隔）</label><input id="t-refs" placeholder="如 app/main.py:120, tests/test_api.py —— 接手的人不用再翻一遍找在哪改" data-enter="saveTask"></div>
+        <div class="field"><label for="t-deps">前置任务（可选，按住 Ctrl 多选）</label><select id="t-deps" multiple size="4"></select>
+          <div style="font-size:11px;color:var(--text-faint);margin-top:4px">设了前置，交接包与 AGENTS.md 会按依赖排好顺序，AI 也能直接问「现在该做哪个」</div>
+        </div>
+      </details>
       <div class="field" id="t-journal-field" style="display:none">
         <label>过程日志（自动记录状态流转，也可手动追加）</label>
         <div class="journal-list" id="t-journal-list"></div>
@@ -770,6 +778,23 @@
     <div class="mfoot">
       <button class="btn" data-act="closeModal" data-arg="summarize-modal">取消</button>
       <button class="btn primary" id="summarize-apply-btn" style="display:none" data-act="applySummarize" data-arg="summarize-modal">✅ 应用：创建任务并更新</button>
+    </div>
+  </div>
+</div>
+
+<!-- 站内确认弹窗（2026-11-30 体验轮）：全站 12 处系统确认框换成这一份。
+     原生对话框在桌面壳里是另一套画风、阻塞整页 JS、也没法承载主题与撤销。
+     放在所有弹窗之后：topLayer() 取文档序最后一个 .show，确认层必须盖在
+     任务弹窗等可能同时开着的层之上。askConfirm() 的取/取消走 confirmOk/confirmCancel。 -->
+<div class="modal-mask" id="confirm-modal">
+  <div class="modal" style="width:min(460px,100%)" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="mhead"><h2 id="confirm-title">确认操作</h2><button class="btn icon" data-act="closeModal" data-arg="confirm-modal" aria-label="关闭">✕</button></div>
+    <div class="mbody">
+      <p id="confirm-text" style="margin:0;white-space:pre-wrap;line-height:1.8"></p>
+    </div>
+    <div class="mfoot" style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn" data-act="confirmCancel">取消</button>
+      <button class="btn danger" id="confirm-ok" data-act="confirmOk">确认</button>
     </div>
   </div>
 </div>

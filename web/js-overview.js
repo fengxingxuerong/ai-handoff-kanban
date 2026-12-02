@@ -281,7 +281,7 @@ async function bulkDelete() {
   if (!ids.length) return;
   const names = (projects || []).filter(p => ids.includes(p.id)).map(p => p.name);
   const preview = names.slice(0, 5).join("\n") + (names.length > 5 ? `\n…另 ${names.length - 5} 个` : "");
-  if (!confirm(`确定删除这 ${ids.length} 个项目吗？\n\n${preview}\n\n删除前会自动拍一份快照，可在「数据恢复」里回滚。`)) return;
+  if (!(await askConfirm({ title: "批量删除", text: `确定删除这 ${ids.length} 个项目吗？\n\n${preview}\n\n删除前会自动拍一份快照，可在「数据恢复」里回滚。`, confirmText: "全部删除" }))) return;
   try {
     const res = await api("/api/projects/bulk-delete", {
       method: "POST",
@@ -401,7 +401,7 @@ async function deleteView() {
   if (!vid) { toast("先在视图下拉里选中要删除的视图"); return; }
   const v = savedViews.find(x => x.id === vid);
   if (!v) return;
-  if (!confirm(`删除视图「${v.name}」？这只影响筛选菜单，不会动任何项目数据。`)) return;
+  if (!(await askConfirm({ title: "删除视图", text: `删除视图「${v.name}」？这只影响筛选菜单，不会动任何项目数据。`, confirmText: "删除视图" }))) return;
   try {
     await api("/api/views/" + vid, { method: "DELETE" });
     activeViewId = "";

@@ -215,15 +215,41 @@ document.addEventListener("input", e => {
   if (e.target.closest("textarea")) refreshCharCounters();
 });
 
-let toastTimer = null;
-function toast(msg) {
-  const el = document.getElementById("toast");
+// 堆叠 toast（2026-11-30 体验轮）：以前是单槽覆盖——textContent 直接顶掉上一条，
+// 连续做几件事（批量建任务、复制摘要、AI 解析）只看得见最后一条。现在每条提示是
+// #toast 容器里独立的 .toast-item，最多同时 3 条、最老的先走，点一下可提前关。
+// 容器的 id 与 role/aria-live 属性不变：它仍是全站那一处 aria-live 区域，
+// E2E 里 `#toast` 的 textContent 断言（多子节点拼接）也照常成立。
+function toast(msg, opts) {
+  const o = opts || {};
+  const wrap = document.getElementById("toast");
+  const el = document.createElement("div");
+  el.className = "toast-item";
   el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(toastTimer);
+  wrap.appendChild(el);
+  while (wrap.children.length > 3) wrap.firstElementChild.remove();   // 再多就摘最老的，别叠成一面墙
+  // 内联动作按钮（2026-11-30 二批）：删除任务的「撤销」这类出口必须长在提示旁边——
+  // 用户正卡在后悔的那一秒，让Ta去别处找按钮等于没给。点按钮执行动作并收起本条，
+  // 点条内其它位置照旧提前关（按钮自己 stopPropagation）。
+  if (o.action && o.action.label && typeof o.action.fn === "function") {
+    const btn = document.createElement("button");
+    btn.className = "toast-act";
+    btn.type = "button";
+    btn.textContent = o.action.label;
+    btn.addEventListener("click", ev => {
+      ev.stopPropagation();
+      clearTimeout(timer);
+      kill();
+      o.action.fn();
+    });
+    el.appendChild(btn);
+  }
+  requestAnimationFrame(() => el.classList.add("show"));
   // 保存路径、失败原因常常很长，固定 2.2 秒读不完就消失了：按时长放宽，上限 7 秒
   const ms = Math.min(7000, 2200 + Math.max(0, String(msg).length - 24) * 60);
-  toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+  const kill = () => { el.classList.remove("show"); setTimeout(() => el.remove(), 220); };
+  const timer = setTimeout(kill, ms);
+  el.addEventListener("click", () => { clearTimeout(timer); kill(); });   // 点一下提前关
 }
 
 function esc(s) {
@@ -254,7 +280,39 @@ function closeOneModal(id) {
     const row = document.getElementById("cmd-exec-row");
     if (row) row.style.display = "none";
   }
+  if (id === "confirm-modal" && _confirmResolve) {
+    // Esc / 点遮罩 / ✕ 关掉确认弹窗 = 没点头「确认」：挂着的 Promise 必须落成 false。
+    // 不落的话调用方的 await 永远悬着——后面那步删除/导入既不发生也不报错。
+    _confirmResolve(false);
+    _confirmResolve = null;
+  }
   backToOpener();
+}
+
+// ============ 站内确认弹窗（2026-11-30 体验轮） ============
+// 原生确认框在桌面壳里是系统对话框：另一套画风、阻塞整页 JS、套不上主题，
+// 也没法把「删的是什么」讲清楚。全站 12 处统一换成 askConfirm({title, text, confirmText})，
+// 返回 Promise<boolean>——`if (!(await askConfirm(...))) return;` 与原来的
+// `if (!「原生确认」...) return;` 同形，调用方只多一个 await。
+// 焦点默认落在弹窗第一个可聚焦元素上（右上角 ✕，等于取消）：危险操作的安全默认，
+// 回车党不会"手一抖回车就删库"。
+let _confirmResolve = null;
+function askConfirm(opts) {
+  const o = opts || {};
+  return new Promise(resolve => {
+    _confirmResolve = resolve;
+    document.getElementById("confirm-title").textContent = o.title || "确认操作";
+    document.getElementById("confirm-text").textContent = o.text || "";
+    document.getElementById("confirm-ok").textContent = o.confirmText || "确认";
+    openModal("confirm-modal");
+  });
+}
+
+function _confirmFinish(v) {
+  // 先落 Promise 再关弹窗：closeOneModal 的 confirm-modal 分支看到 _confirmResolve
+  // 已经是空就不会二次落值（否则「确认」会被关弹窗那步改写成 false）。
+  if (_confirmResolve) { const r = _confirmResolve; _confirmResolve = null; r(v); }
+  closeOneModal("confirm-modal");
 }
 
 // 最上面一层：弹窗优先，其次是全屏的 AI 监管面板。关闭、Tab 陷阱都以它为准。
@@ -373,6 +431,8 @@ const ACTIONS = {
   repoLater: () => dismissRepoWatch(),
   // —— 弹窗通用 ——
   closeModal: arg => closeOneModal(arg),
+  confirmOk: () => _confirmFinish(true),
+  confirmCancel: () => _confirmFinish(false),
   closeReport: () => closeReport(),
   // —— 表单保存 ——
   saveProject: () => saveProject(),

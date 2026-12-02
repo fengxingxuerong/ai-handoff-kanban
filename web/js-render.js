@@ -37,8 +37,8 @@ async function moveTaskTo(tid, status, blockedReason) {
   } catch (e) { toast("移动失败：" + e.message); }
 }
 
-// 拖进「阻塞」列先问一句原因（可跳过）。模态而不是原生 prompt()：
-// prompt 会阻塞页面且不可样式化（契约测试明令禁止），模态还顺带能承载说明文案。
+// 拖进「阻塞」列先问一句原因（可跳过）。站内模态而不是系统弹窗：
+// 系统弹窗会阻塞页面且不可样式化（契约测试明令禁止），模态还顺带能承载说明文案。
 let pendingBlockedTid = null;
 function askBlockedReason(tid) {
   if (!tid) return;
@@ -96,6 +96,104 @@ function skipBlockedReason() {
       }
     }
   });
+})();
+
+// 触屏拖拽（2026-11-30 体验轮）：HTML5 DnD 在触摸设备上根本不触发（安卓/iOS 都一样），
+// 触屏用户想改状态只能开整个编辑弹窗。这里补一条「长按 350ms 起拖」的触控路径——
+// 落点与鼠标拖拽是同一个 moveTaskTo / askBlockedReason，不存在第二套答案；
+// 鼠标继续走上面的原生 draggable（桌面手感与 E2E 的 drag_and_drop 都依赖它）。
+(function bindTouchDnD() {
+  const wrap = document.querySelector(".kanban");
+  if (!wrap) return;
+  const COLS = { "k-todo": "待办", "k-doing": "进行中", "k-review": "待审查", "k-done": "已完成", "k-blocked": "阻塞" };
+  const HOLD_MS = 350;           // 长按判定：短于它松手 = 普通点按，照旧开任务弹窗
+  let press = null;              // {tid, el, ghost, timer, started, x0, y0}
+  let suppressClick = false;     // 拖完那次 pointerup 会合成 click，别让它顺手打开弹窗
+
+  function colAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest(".kcol") : null;
+  }
+  function statusOf(col) {
+    for (const [cls, st] of Object.entries(COLS)) if (col.classList.contains(cls)) return st;
+    return null;
+  }
+  function clearMarks() {
+    wrap.querySelectorAll(".kcol.drag-over").forEach(c => c.classList.remove("drag-over"));
+  }
+  function teardown() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    document.removeEventListener("pointercancel", onCancel);
+    if (press.ghost) press.ghost.remove();
+    press.el.classList.remove("touch-dragging");
+    clearMarks();
+    press = null;
+  }
+  function onMove(e) {
+    if (!press) return;
+    if (!press.started) {
+      // 长按计时期间就滑走了 = 用户想滚动页面，不是想拖：放弃起拖，把滚动还给用户
+      if (Math.abs(e.clientX - press.x0) > 8 || Math.abs(e.clientY - press.y0) > 8) teardown();
+      return;
+    }
+    e.preventDefault();
+    if (press.ghost) { press.ghost.style.left = e.clientX + "px"; press.ghost.style.top = e.clientY + "px"; }
+    clearMarks();
+    const col = colAt(e.clientX, e.clientY);
+    if (col) col.classList.add("drag-over");
+  }
+  function onUp(e) {
+    if (!press) return;
+    const p = press;
+    const started = p.started;
+    teardown();
+    if (!started) return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 120);
+    const col = colAt(e.clientX, e.clientY);
+    const st = col && statusOf(col);
+    if (!st) return;
+    const t = (current.tasks || []).find(x => x.id === p.tid);
+    // 与鼠标 drop 同一套落点：进「阻塞」先问原因，其余直接移动
+    if (st === "阻塞" && (!t || t.status !== "阻塞")) askBlockedReason(p.tid);
+    else moveTaskTo(p.tid, st);
+  }
+  function onCancel() { teardown(); }
+
+  wrap.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "touch") return;       // 鼠标/触控笔走原生 draggable
+    const card = e.target.closest(".tcard");
+    if (!card || !card.dataset.tid) return;
+    press = { tid: card.dataset.tid, el: card, ghost: null, timer: null,
+              started: false, x0: e.clientX, y0: e.clientY };
+    press.timer = setTimeout(() => {
+      if (!press) return;
+      press.started = true;
+      press.el.classList.add("touch-dragging");
+      const g = press.el.cloneNode(true);
+      g.className = "tcard touch-ghost";
+      g.style.width = press.el.offsetWidth + "px";
+      g.style.left = press.x0 + "px";
+      g.style.top = press.y0 + "px";
+      document.body.appendChild(g);
+      press.ghost = g;
+      if (navigator.vibrate) navigator.vibrate(10);   // 轻震一下：起拖了，不用肉眼找
+    }, HOLD_MS);
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onCancel);
+  });
+  // 起拖后禁止页面跟着滚：touchmove 的 preventDefault 是唯一可靠口径
+  document.addEventListener("touchmove", e => {
+    if (press && press.started) e.preventDefault();
+  }, { passive: false });
+  // 拖完合成的 click 在捕获阶段吃掉（卡片自己的 el.onclick 开弹窗，stopPropagation 来得及拦）
+  wrap.addEventListener("click", e => {
+    if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
 })();
 
 function renderDash() {

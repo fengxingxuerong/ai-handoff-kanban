@@ -44,6 +44,16 @@ def open_header_menu(page, act: str):
     page.click(f".hmenu-item[data-act='{act}']")
 
 
+def confirm_in_app(page):
+    """站内确认弹窗（2026-11-30 体验轮起全站原生 confirm 已清零）出现后点「确认」。
+
+    原生对话框时代这里靠 page.on("dialog") 自动接受；换成 confirm-modal 后，
+    「确认」是页面里的真按钮 —— 等它出现再点，顺带断言确认门真的弹了。
+    """
+    page.wait_for_selector("#confirm-modal.show", timeout=10000)
+    page.click("#confirm-ok")
+
+
 @pytest.fixture(scope="module")
 def browser():
     pw = sync_playwright().start()
@@ -302,11 +312,13 @@ def test_delete_project_asks_confirmation(ui):
     # 删除现在收在详情页「更多」菜单里；先展开再点，验证的是菜单可发现性 + 原确认门。
     page.click(".d-more > summary")
     page.wait_for_selector(".d-more-pop")
-    seen = []
-    page.on("dialog", lambda d: (seen.append(d.message), d.accept()))
     page.click("[data-act='deleteProject']")
+    # 确认门现在弹的是站内模态：必须点名要删的项目（原生对话框时代靠自动接受拿不到这句断言）
+    page.wait_for_selector("#confirm-modal.show", timeout=10000)
+    assert "待删项目" in page.locator("#confirm-text").text_content(), \
+        "确认弹窗没说清要删的是哪个项目"
+    page.click("#confirm-ok")
     page.wait_for_selector(".pcard", state="detached", timeout=15000)
-    assert seen, "删除没有二次确认（真实使用里这是误删的唯一防线）"
     assert api.get("/api/projects")[1]["projects"] == []
 
 
@@ -650,7 +662,6 @@ def test_executing_the_same_ai_command_twice_creates_once(ai_ui):
     page.fill("#cmd-input", "建一条任务，再顺手开一个叫「指令建的项目」的项目")
     page.click("#cmd-send-btn")
     page.wait_for_selector("#cmd-exec-row:visible", timeout=15000)
-    page.on("dialog", lambda d: d.accept())
 
     page.eval_on_selector("[data-act='executeActions']", "el => { el.click(); el.click(); }")
     page.wait_for_timeout(1800)
@@ -675,7 +686,6 @@ def test_ai_command_update_sends_a_patch_not_a_read_modify_put(ai_ui):
     page.fill("#cmd-input", "把「指令只改进度的项目」进度改成 66%")
     page.click("#cmd-send-btn")
     page.wait_for_selector("#cmd-exec-row:visible", timeout=15000)
-    page.on("dialog", lambda d: d.accept())
 
     put_seen = []
     page.on("request", lambda r: put_seen.append(r.method + " " + r.url)
@@ -711,9 +721,9 @@ def test_ai_summarize_then_apply(ai_ui):
     page.wait_for_selector("#summarize-result:visible", timeout=20000)
     assert "写部署文档" in page.locator("#summarize-result").inner_text()
 
-    # 落地前有 confirm（人工闸门）；Playwright 默认会自动取消对话框，必须显式接受
-    page.on("dialog", lambda d: d.accept())
+    # 落地前有确认门（人工闸门）：现在弹的是站内模态，点「应用」才落库
     page.click("#summarize-apply-btn")
+    confirm_in_app(page)
     page.wait_for_selector("#col-todo:has-text('写部署文档')", timeout=15000)
     detail = api.get(f"/api/projects/{pid}")[1]
     assert [t["title"] for t in detail["tasks"]] == ["写部署文档"]
@@ -744,10 +754,9 @@ def test_applying_a_summary_twice_builds_the_tasks_once(ai_ui):
     page.fill("#summarize-text", "决定用事件驱动补回调，迁移脚本单独一轮交付，下周一验收。" * 2)
     page.click("#summarize-btn")
     page.wait_for_selector("#summarize-result:visible", timeout=20000)
-    page.on("dialog", lambda d: d.accept())
-
     # 同一次事件循环里连发两次点击 = 手抖双击的真实形状（第一次还在 await 里）
     page.eval_on_selector("#summarize-apply-btn", "el => { el.click(); el.click(); }")
+    confirm_in_app(page)
     page.wait_for_selector("#col-todo:has-text('接入回调')", timeout=15000)
     page.wait_for_timeout(1200)                     # 给第二次点击落盘的机会：它不该建出东西
     titles = [t["title"] for t in api.get(f"/api/projects/{pid}")[1]["tasks"]]
@@ -799,11 +808,11 @@ def test_import_button_really_replaces_data(ui, tmp_path):
     file = tmp_path / "kanban-data.json"
     file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
-    page.on("dialog", lambda d: d.accept())          # 覆盖前会弹确认
     page.click("[data-act='openAISettings']")
     page.wait_for_selector("[data-act='importData']", timeout=10000)
     page.click("[data-act='importData']")             # 触发隐藏的文件选择框
     page.set_input_files("#import-file", str(file))
+    confirm_in_app(page)                              # 覆盖前有确认门（站内模态）
 
     page.wait_for_selector(".pcard:has-text('导入进来的项目')", timeout=15000)
     assert api.get("/api/projects")[1]["projects"][0]["name"] == "导入进来的项目"
@@ -853,6 +862,115 @@ def test_drag_task_between_columns(ui):
     page.wait_for_selector(".kcol.k-doing:has-text('拖我一把')", timeout=15000)
     tasks = api.get(f"/api/projects/{pid}")[1]["tasks"]
     assert tasks[0]["status"] == "进行中", f"拖拽没落库：{tasks[0]['status']}"
+
+
+# ---------------- 触屏拖拽（2026-11-30 体验轮二批） ----------------
+# HTML5 DnD 在触摸设备上根本不触发，bindTouchDnD 补的触屏路径用合成 pointer 事件验：
+# 判定逻辑全挂在 pointer 事件上（pointerType === "touch"），合成序列验的就是它本身。
+
+_TOUCH_BASE = ("{bubbles: true, cancelable: true, pointerId: 7, "
+               "pointerType: 'touch', isPrimary: true}")
+
+
+def _touch_down(page, x, y):
+    page.evaluate("([x, y]) => { const el = document.elementFromPoint(x, y) || document.body;"
+                  f"  el.dispatchEvent(new PointerEvent('pointerdown', {{...{_TOUCH_BASE}, clientX: x, clientY: y}})); }}",
+                  [x, y])
+
+
+def _touch_move(page, x, y):
+    page.evaluate("([x, y]) => { const el = document.elementFromPoint(x, y) || document.body;"
+                  f"  el.dispatchEvent(new PointerEvent('pointermove', {{...{_TOUCH_BASE}, clientX: x, clientY: y}})); }}",
+                  [x, y])
+
+
+def _touch_up(page, x, y):
+    page.evaluate("([x, y]) => { const el = document.elementFromPoint(x, y) || document.body;"
+                  f"  el.dispatchEvent(new PointerEvent('pointerup', {{...{_TOUCH_BASE}, clientX: x, clientY: y}})); }}",
+                  [x, y])
+
+
+def test_touch_long_press_drag_moves_the_card_and_swallows_the_click(ui):
+    """触屏长按拖拽全链路：长按 350ms 起拖 → 跟手幽灵卡 → 移到目标列 → 松手落库。
+
+    两个硬判据：
+    ① 状态真的落到服务端（落点与鼠标拖拽是同一个 moveTaskTo，不许有第二套答案）；
+    ② 拖完合成的 click 必须被吃掉 —— 否则拖完一张卡就弹出它的编辑窗，触屏用户
+       每拖一次都被弹一次。suppressClick 是这条路径存在的主要理由之一。
+    """
+    page, api, _ = ui
+    pid = make_project(api, "触屏拖拽项目")["id"]
+    api.post(f"/api/projects/{pid}/tasks", {"title": "长按拖我", "status": "待办"})
+    page.reload(wait_until="domcontentloaded")
+    page.locator(".pcard").first.click()
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+    page.wait_for_selector(".kcol.k-todo .tcard", timeout=10000)
+
+    card = page.locator(".kcol.k-todo .tcard").first
+    card.scroll_into_view_if_needed()
+    c = card.bounding_box()
+    t = page.locator(".kcol.k-doing").bounding_box()
+    x0, y0 = c["x"] + c["width"] / 2, c["y"] + min(c["height"] / 2, 20)   # 点在卡上半部，别落在内部按钮上
+    x1, y1 = t["x"] + t["width"] / 2, t["y"] + t["height"] / 2
+
+    _touch_down(page, x0, y0)
+    page.wait_for_timeout(120)                       # 不足长按阈值：还不许起拖
+    assert page.evaluate("() => !document.querySelector('.touch-ghost')"), "长按未到就起了拖（阈值失效）"
+    page.wait_for_timeout(450)                       # 越过 350ms 阈值
+    _touch_move(page, x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.5)
+    assert page.evaluate("() => !!document.querySelector('.touch-ghost')"), "长按后没出现跟手幽灵卡"
+    assert page.evaluate("() => !!document.querySelector('.tcard.touch-dragging')"), "原卡没有进入拖拽视觉态"
+    _touch_move(page, x1, y1)
+    _touch_up(page, x1, y1)
+
+    # 浏览器会在 pointerup 后 ~10ms 内合成 click（远在 120ms 抑制窗之内）——
+    # 测试在同一窗口里手工派发，验的就是抑制逻辑本身。卡可能还挂在待办列
+    # （PATCH 在路上）也可能已被重画进目标列，两处都试；都没有 = 用例时序失效，响亮地红。
+    page.wait_for_timeout(30)
+    dispatched = page.evaluate(
+        "() => { const el = document.querySelector('.kcol.k-todo .tcard, .kcol.k-doing .tcard');"
+        "  if (!el) return false;"
+        "  el.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));"
+        "  return true; }")
+    assert dispatched, "派发 click 时两列都没有卡——用例时序失效（重画赶在了派发前），请调大上面的等待"
+    page.wait_for_timeout(300)
+    assert page.locator("#task-modal.show").count() == 0, "拖完合成的 click 打开了任务弹窗（suppressClick 失效）"
+
+    page.wait_for_selector("#col-doing:has-text('长按拖我')", timeout=15000)
+    assert page.evaluate("() => !document.querySelector('.touch-ghost')"), "松手后幽灵卡没收走"
+    tasks = api.get(f"/api/projects/{pid}")[1]["tasks"]
+    assert tasks[0]["status"] == "进行中", f"触屏拖拽没落库：{tasks[0]['status']}"
+
+
+def test_touch_short_tap_still_opens_the_task_modal(ui):
+    """短按（不足长按阈值）不许起拖，而且点按要照常打开任务弹窗——
+
+    长按路径不得干扰既有点按行为：suppressClick 只在真拖过之后置位。
+    （合成 pointer 序列不会自动产生 click，所以这里显式派发一次，
+    验的是「短按序列之后 suppress 没被误置位」这半边。）
+    """
+    page, api, _ = ui
+    pid = make_project(api, "触屏点按项目")["id"]
+    api.post(f"/api/projects/{pid}/tasks", {"title": "点我开编辑", "status": "待办"})
+    page.reload(wait_until="domcontentloaded")
+    page.locator(".pcard").first.click()
+    page.wait_for_selector("#view-detail.active", timeout=10000)
+    page.wait_for_selector(".kcol.k-todo .tcard", timeout=10000)
+
+    card = page.locator(".kcol.k-todo .tcard").first
+    card.scroll_into_view_if_needed()
+    c = card.bounding_box()
+    x0, y0 = c["x"] + c["width"] / 2, c["y"] + min(c["height"] / 2, 20)
+    _touch_down(page, x0, y0)
+    page.wait_for_timeout(120)                       # 不足 350ms：普通点按
+    _touch_up(page, x0, y0)
+    assert page.evaluate("() => !document.querySelector('.touch-ghost')"), "短按起了拖"
+    assert page.evaluate("() => !document.querySelector('.tcard.touch-dragging')"), "短按把原卡标成了拖拽态"
+
+    page.evaluate("() => document.querySelector('.kcol.k-todo .tcard')"
+                  ".dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}))")
+    page.wait_for_selector("#task-modal.show", timeout=10000)
+    assert "点我开编辑" in page.locator("#t-title").input_value(), "点按打开的弹窗不是这条任务"
 
 
 def test_pages_handle_empty_board(ui):
@@ -1120,7 +1238,7 @@ def test_saved_view_roundtrip_save_apply_delete(ui):
     page.click("[data-act='toggleViewForm']")
     page.fill("#view-name", "只看已完成")
     page.click("[data-act='saveView']")
-    page.wait_for_function("() => document.getElementById('toast').classList.contains('show') "
+    page.wait_for_function("() => document.querySelector('#toast .toast-item.show') "
                            "&& document.getElementById('toast').textContent.includes('已保存')", timeout=10000)
     assert page.locator("#view-sel option").count() == 2, "下拉里应有「视图」占位 + 新视图"
 
@@ -1141,11 +1259,11 @@ def test_saved_view_roundtrip_save_apply_delete(ui):
     page.wait_for_function("() => document.querySelectorAll('.pcard').length === 1", timeout=10000)
 
     page.click("[data-act='toggleViewForm']")        # 删除按钮在折叠的表单里
-    page.on("dialog", lambda d: d.accept())          # deleteView 前有 confirm
     page.click("[data-act='deleteView']")
+    confirm_in_app(page)                             # deleteView 前有确认门（站内模态）
     page.wait_for_function("() => document.querySelectorAll('#view-sel option').length === 1", timeout=10000)
     assert "只看已完成" not in page.locator("#view-sel").inner_html(), "视图删除后选项仍在"
-    page.wait_for_function("() => document.getElementById('toast').classList.contains('show') "
+    page.wait_for_function("() => document.querySelector('#toast .toast-item.show') "
                            "&& document.getElementById('toast').textContent.includes('视图已删除')", timeout=10000)
 
 
@@ -1214,12 +1332,45 @@ def test_delete_task_from_task_modal(ui):
 
     page.click("#col-todo .tcard")
     page.wait_for_selector("#task-modal.show", timeout=10000)
-    seen: list[str] = []
-    page.on("dialog", lambda d: (seen.append(d.message), d.accept()))
     page.click("[data-act='deleteTask']")
+    page.wait_for_selector("#confirm-modal.show", timeout=10000)
+    assert "删除任务「" in page.locator("#confirm-text").text_content(), \
+        "确认弹窗没说清要删的是哪条任务"
+    page.click("#confirm-ok")
     page.wait_for_selector("#col-todo .tcard", state="detached", timeout=15000)
-    assert seen, "删除任务没有二次确认"
     assert api.get(f"/api/projects/{p['id']}")[1]["tasks"] == []
+
+
+def test_deleted_task_can_be_undone_from_the_toast(ui):
+    """误删的救星（2026-11-30 二批）：删除后 toast 里有「撤销」按钮，
+    点它任务原样回板 —— 60 秒撤销窗口的界面链路真浏览器走通。"""
+    page, api, _ = ui
+    p = make_project(api, "可撤销删除项目")
+    tid = api.post(f"/api/projects/{p['id']}/tasks", {"title": "误删的任务"})[1]["id"]
+    api.post(f"/api/tasks/{tid}/journal", {"text": "这条日志撤销后必须也回来"})
+    page.reload(wait_until="domcontentloaded")
+    page.click(".pcard:has-text('可撤销删除项目')")
+    page.wait_for_selector("#col-todo .tcard", timeout=10000)
+
+    page.click("#col-todo .tcard")
+    page.wait_for_selector("#task-modal.show", timeout=10000)
+    page.click("[data-act='deleteTask']")
+    page.wait_for_selector("#confirm-modal.show", timeout=10000)
+    page.click("#confirm-ok")
+    page.wait_for_selector("#col-todo .tcard", state="detached", timeout=15000)
+
+    # 删除 toast 上长着「撤销」按钮：点它
+    undo = page.locator("#toast .toast-item").filter(has_text="已删除任务").locator(".toast-act")
+    page.wait_for_selector("#toast .toast-act:visible", timeout=10000)
+    undo.first.click()
+
+    page.wait_for_selector("#col-todo:has-text('误删的任务')", timeout=15000)
+    _, proj = api.get(f"/api/projects/{p['id']}")
+    back = [t for t in proj["tasks"] if t["id"] == tid]
+    assert back and back[0]["journal"], "撤销后任务回了但过程记录丢了（假恢复）"
+    assert "这条日志撤销后必须也回来" in json.dumps(back[0]["journal"], ensure_ascii=False)
+    # 恢复成功也要播报到 aria-live 区域（约定 14：结果必须出得了一个弹窗/气泡的当下）
+    assert "已恢复" in page.locator("#toast").text_content()
 
 
 def test_ai_action_type_cannot_inject_markup(ai_ui):
@@ -1758,11 +1909,30 @@ def test_inbox_badge_modal_and_jump(ui):
 
     page.click("[data-act='openInbox']")
     page.wait_for_selector("#inbox-modal.show", timeout=10000)
+    # 等正文真的到达：打开弹窗先渲染占位「加载中…」，再用异步 fetch 补内容。点完立刻
+    # inner_text() 赌的是"本机 fetch 比断言快"—— 并行跑批时实测读到「加载中…」假红
+    # （2026-11-26），单跑则绿。判据改条件等待，失败时把当时的正文带出来（门禁要自带现场）。
+    try:
+        page.wait_for_function(
+            "() => {const b = document.getElementById('inbox-body');"
+            "return b && b.innerText.includes('逾期任务') && b.innerText.includes('验收任务');}",
+            timeout=10000)
+    except Exception:
+        raise AssertionError(
+            f"待拍板面板没渲染出正文：{page.locator('#inbox-body').inner_text()!r}")
     body = page.locator("#inbox-body").inner_text()
     assert "逾期任务" in body and "验收任务" in body, body
 
     page.click("#inbox-body .tcard:has-text('验收任务')")
     page.wait_for_selector("#view-detail.active", timeout=10000)
+    # 同上的时序：详情视图也是先「加载中…」再异步补内容，等正文出现再断言。
+    try:
+        page.wait_for_function(
+            "() => {const v = document.getElementById('view-detail');"
+            "return v && v.innerText.includes('拍板面板项目');}", timeout=10000)
+    except Exception:
+        raise AssertionError(
+            f"跳转后详情没渲染出项目名：{page.locator('#view-detail').inner_text()!r}")
     assert "拍板面板项目" in page.locator("#view-detail").inner_text()
 
 
@@ -1889,10 +2059,10 @@ def test_backup_then_restore_roundtrip(ui):
         "() => document.getElementById('recover-list').textContent.includes('2 个项目')",
         timeout=15000)
 
-    page.on("dialog", lambda d: d.accept())          # 恢复前有 confirm
     # 恢复来源有多个（last-good / 手动快照…），必须点「手动快照」那一个 ——
     # 点第一个恢复的是 last-good（当前数据的别名），那就不是"回滚到快照"了
     page.click("#recover-list [data-arg^='backup_']")
+    confirm_in_app(page)                             # 恢复前有确认门（站内模态）
     page.wait_for_function(
         "() => document.getElementById('toast').textContent.includes('已恢复 1 个项目')",
         timeout=15000)
@@ -1994,8 +2164,8 @@ def test_session_capture_full_flow_to_project(ai_ui, tmp_path):
         "() => document.getElementById('session-result').textContent.includes('迁移登录到 JWT')",
         timeout=20000)
 
-    page.on("dialog", lambda d: d.accept())      # 应用前有 confirm
     page.click("[data-act='applySummarize'][data-arg='session-modal']")
+    confirm_in_app(page)                         # 应用前有确认门（站内模态）
     page.wait_for_function(
         "() => document.getElementById('toast').textContent.includes('应用完成')", timeout=15000)
 
@@ -2394,7 +2564,7 @@ def test_first_real_create_tells_the_user_the_samples_stood_down(ui):
     page.wait_for_selector("#proj-modal.show", timeout=10000)
     page.fill("#f-name", "首个真实项目")
     page.click("#proj-modal [data-act='saveProject']")
-    page.wait_for_selector("#toast.show", timeout=10000)
+    page.wait_for_selector("#toast .toast-item.show", timeout=10000)
     toast = page.locator("#toast").inner_text()
     assert "示例数据" in toast and "让位" in toast, f"toast 没把示例让位说透：{toast}"
     page.wait_for_selector(".pcard", timeout=15000)

@@ -40,7 +40,7 @@ async function onImportFilePicked(ev) {
     return;
   }
   // 后端是覆盖语义（这正是"换机恢复"该有的行为），必须说清楚，别让用户以为在合并
-  if (!confirm(`导入会【覆盖】现有全部项目（导入前会自动做一份备份）。\n\n文件：${file.name}\n确定继续？`)) return;
+  if (!(await askConfirm({ title: "导入数据", text: `导入会【覆盖】现有全部项目（导入前会自动做一份备份）。\n\n文件：${file.name}\n确定继续？`, confirmText: "导入" }))) return;
   try {
     const r = await api("/api/data/import", { method: "POST", body: JSON.stringify({ content: text }) });
     // 后端返回的是 `{ok, imported}`，没有 `projects` 这个键 —— 以前这里读
@@ -124,8 +124,7 @@ async function showRecoverable() {
 
 async function restoreData(source) {
   if (!source) return;
-  if (!confirm(`确定用「${source}」覆盖当前看板数据吗？\n当前数据会先另存为 before-restore.bak，`
-               + `在下面的列表里能选回来。`)) return;
+  if (!(await askConfirm({ title: "恢复数据", text: `确定用「${source}」覆盖当前看板数据吗？\n当前数据会先另存为 before-restore.bak，在下面的列表里能选回来。`, confirmText: "恢复" }))) return;
   try {
     const r = await api("/api/restore", { method: "POST", body: JSON.stringify({ source }) });
     // 少恢复了必须说出来：一句"已恢复 N 个项目"分不清"本来就只有 N 个"和"丢了几条"

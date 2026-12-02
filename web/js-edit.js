@@ -69,7 +69,7 @@ function projectNameTaken(name, excludeId) {
 
 // 一键清空示例项目（只删 is_sample / sample-*，真实项目一条不动）。
 async function clearSamples() {
-  if (!confirm("确定清空所有示例项目吗？你自己创建的真实项目不会受影响。")) return;
+  if (!(await askConfirm({ title: "清空示例", text: "确定清空所有示例项目吗？\n你自己创建的真实项目不会受影响。", confirmText: "清空示例" }))) return;
   try {
     const r = await api("/api/projects/clear-samples", { method: "POST" });
     toast(r && r.removed ? `已清空 ${r.removed} 个示例项目 ✓` : "没有可清空的示例项目");
@@ -279,7 +279,7 @@ next_action: document.getElementById("f-next").value.trim(),
 }
 
 async function confirmDeleteProject(id, name) {
-  if (!confirm(`确定删除项目「${name}」吗？该项目下的所有任务也会一并删除。`)) return;
+  if (!(await askConfirm({ title: "删除项目", text: `确定删除项目「${name}」吗？\n该项目下的所有任务也会一并删除。`, confirmText: "删除" }))) return;
   try {
     await api("/api/projects/" + id, { method: "DELETE" });
     toast("项目已删除");
@@ -290,7 +290,7 @@ async function confirmDeleteProject(id, name) {
 function editProject() { openProjectModal(currentPid); }
 
 async function deleteProject() {
-  if (!confirm(`确定删除项目「${current.name}」吗？该操作不可恢复。`)) return;
+  if (!(await askConfirm({ title: "删除项目", text: `确定删除项目「${current.name}」吗？\n该项目下的所有任务也会一并删除，该操作不可恢复。`, confirmText: "删除" }))) return;
   try {
     await api("/api/projects/" + currentPid, { method: "DELETE" });
     toast("项目已删除");
@@ -398,6 +398,15 @@ const depsSel = document.getElementById("t-deps");
     }
   }
   syncBlockedRow();
+  // 渐进披露（2026-11-30 体验轮）：高级四项（里程碑/验收/代码位置/前置任务）收在折叠区里。
+  // 有值才展开——新建与简单任务看到的是短表单；编辑带高级字段的老任务时不能把信息藏住。
+  const adv = document.getElementById("t-adv");
+  if (adv) {
+    adv.open = !!(taskId && (document.getElementById("t-refs").value
+      || document.getElementById("t-acceptance").value
+      || document.getElementById("t-milestone").value
+      || depsSel.selectedOptions.length));
+  }
   openModal("task-modal");
 }
 
@@ -439,13 +448,18 @@ async function saveTask() {
     blocked_reason: document.getElementById("t-blocked").value.trim(),
   };
   try {
+    let r;
     if (editTaskId) {
-      await api("/api/tasks/" + editTaskId, { method: "PUT", body: JSON.stringify(body) });
+      r = await api("/api/tasks/" + editTaskId, { method: "PUT", body: JSON.stringify(body) });
       toast("任务已更新 ✓");
     } else {
-      await api("/api/projects/" + currentPid + "/tasks", { method: "POST", body: JSON.stringify(body) });
+      r = await api("/api/projects/" + currentPid + "/tasks", { method: "POST", body: JSON.stringify(body) });
       toast("任务已创建 ✓");
     }
+    // 接口"传了但没落上"的说破（2026-11-30 三批）：界面上日期是选择器、前置是下拉，
+    // 点不出非法值，但这条防线必须活着——回包带 warnings 就逐条亮出来，合成一条不把
+    // 成功提示顶出堆叠窗（上限 3 条，最老的先走）。
+    if (r && r.warnings && r.warnings.length) toast(r.warnings.join("\n"));
     closeModal("task-modal");
     current = await api("/api/projects/" + currentPid);
     renderDetail();
@@ -455,13 +469,27 @@ async function saveTask() {
 
 async function deleteTask() {
   if (!editTaskId) return;
-  const t = (current.tasks || []).find(x => x.id === editTaskId);
-  if (!confirm("删除任务「" + (t ? t.title : editTaskId) + "」？它的过程日志会一并删掉，不能撤销。")) return;
+  const tid = editTaskId;          // 撤销要用：下面成功后 editTaskId 会被清掉
+  const t = (current.tasks || []).find(x => x.id === tid);
+  if (!(await askConfirm({ title: "删除任务", text: "删除任务「" + (t ? t.title : tid) + "」？\n删错可在 60 秒内点 toast 里的「撤销」找回来。", confirmText: "删除" }))) return;
   try {
-    await api("/api/tasks/" + editTaskId, { method: "DELETE" });
+    await api("/api/tasks/" + tid, { method: "DELETE" });
     editTaskId = null;
     closeModal("task-modal");
-    toast("任务已删除");
+    // 删除后给撤销出口（2026-11-30 二批）：确认弹窗只能防误删，救误删的是这个按钮。
+    // 撤销失败要如实说破——服务重启过缓冲就没了，出路指向「数据恢复」。
+    toast(`已删除任务「${t ? t.title : tid}」`, { action: {
+      label: "撤销",
+      fn: async () => {
+        try {
+          const r = await api("/api/tasks/" + tid + "/undo-delete", { method: "POST" });
+          toast(`已恢复「${r.title}」✓` + (r.journal_restored ? "（过程记录也一并回来了）" : ""));
+          current = await api("/api/projects/" + currentPid);
+          renderDetail();
+          loadOverview();
+        } catch (e) { toast("撤销失败：" + e.message); }
+      },
+    } });
     current = await api("/api/projects/" + currentPid);
     renderDetail();
     loadOverview();

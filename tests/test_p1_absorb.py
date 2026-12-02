@@ -32,16 +32,56 @@ def _d(days: int) -> str:
 
 # ---------------- 验收标准（Backlog.md DoD） ----------------
 
-def test_acceptance_is_capped_deduped_and_trimmed(app_client):
+def test_acceptance_over_limit_is_rejected_not_truncated(app_client):
+    """入参超限 422 说人话（2026-10-28 用户视角 P5）：截断会让用户以为内容存上了。
+
+    上限只有一对数；**入参边界拒绝**（与自由文本上限 2026-11-03 同一条原则），
+    读路径（导入 / 老数据自愈）才走 clean_acceptance 的限量限长。
+    HTTP 与 MCP 走同一个 TaskIn，不再两种口径。
+    """
     _, p = app_client.create_project("验收上限项目")
-    items = [f"标准{i}" for i in range(kanban.MAX_ACCEPTANCE_ITEMS + 5)]
+    over = kanban.MAX_ACCEPTANCE_ITEMS + 5
+    st, body = app_client.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "条数超限",
+        "acceptance": [f"标准{i}" for i in range(over)]})
+    assert st == 422, (st, body)
+    assert f"最多 {kanban.MAX_ACCEPTANCE_ITEMS} 条" in str(body) and str(over) in str(body)
+    # 去重后不超就算合法：重复与空串不该把合法请求挡在门外
+    items = [f"标准{i}" for i in range(kanban.MAX_ACCEPTANCE_ITEMS)]
     st, t = app_client.post(f"/api/projects/{p['id']}/tasks", {
-        "title": "带验收标准的任务",
-        "acceptance": items + ["", "标准0", "   标准1   "],   # 空串丢弃、重复去重
+        "title": "去重后合法",
+        "acceptance": items + ["", "标准0", "   标准1   "],
     })
     assert st == 201
-    assert len(t["acceptance"]) == kanban.MAX_ACCEPTANCE_ITEMS, "超过上限必须截断"
+    assert len(t["acceptance"]) == kanban.MAX_ACCEPTANCE_ITEMS
     assert t["acceptance"][0] == "标准0" and t["acceptance"][-1] == f"标准{kanban.MAX_ACCEPTANCE_ITEMS - 1}"
+
+
+def test_acceptance_overlong_item_is_rejected_on_every_write_path(app_client):
+    """单条超长同样 422，且 PUT 整体更新与 PATCH 部分更新走同一扇门（同一句人话）。"""
+    _, p = app_client.create_project("验收超长项目")
+    st, body = app_client.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "单条超长",
+        "acceptance": ["合法", "x" * (kanban.MAX_ACCEPTANCE_TEXT + 1)]})
+    assert st == 422
+    assert f"最多 {kanban.MAX_ACCEPTANCE_TEXT} 字" in str(body) and "当前" in str(body)
+    # 恰好压线的条目合法
+    st, t = app_client.post(f"/api/projects/{p['id']}/tasks", {
+        "title": "压线合法", "acceptance": ["x" * kanban.MAX_ACCEPTANCE_TEXT]})
+    assert st == 201 and t["acceptance"] == ["x" * kanban.MAX_ACCEPTANCE_TEXT]
+    tid = t["id"]
+    st, body = app_client.put(f"/api/tasks/{tid}",
+                              {"title": "压线合法", "acceptance": ["y" * (kanban.MAX_ACCEPTANCE_TEXT + 1)]})
+    assert st == 422 and "超长" in str(body)
+    st, body = app_client.patch(f"/api/tasks/{tid}", {"acceptance": ["y" * (kanban.MAX_ACCEPTANCE_TEXT + 1)]})
+    assert st == 422 and "超长" in str(body)
+
+
+def test_acceptance_read_path_still_caps_and_truncates():
+    """读路径（导入 / _sanitize 老数据自愈）仍要限量限长 —— 拒绝只发生在入参边界，
+    盘上已有的超长数据照样被清洗到上限内，不能因为一次修复把老数据读不回来。"""
+    out = clean_acceptance([f"标准{i}" for i in range(kanban.MAX_ACCEPTANCE_ITEMS + 5)])
+    assert len(out) == kanban.MAX_ACCEPTANCE_ITEMS and out[-1] == f"标准{kanban.MAX_ACCEPTANCE_ITEMS - 1}"
 
 
 def test_acceptance_text_is_trimmed_per_item():

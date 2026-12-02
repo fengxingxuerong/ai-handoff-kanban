@@ -301,8 +301,99 @@ def test_repo_snapshot_button_is_two_step_and_registered():
 
 
 def test_no_browser_prompt_dialogs_left():
-    """prompt() 是不能编辑、不校验、也套不上主题的录入方式，全站已经清零"""
-    assert not re.search(r"=\s*prompt\(|await\s*prompt\(", HTML), "又有人用 prompt() 收输入"
+    """原生 confirm/alert/prompt 是不能样式化、会阻塞整页 JS 的系统对话框，全站清零。
+
+    prompt() 在 2026-09 就清了（阻塞原因改模态）；confirm() 一直留到 2026-11-30
+    体验轮才换进站内确认弹窗 confirm-modal（askConfirm()）—— 那之后界面里不该再
+    出现任何一处原生调用（连注释里都不能提这三个词加括号，否则这条正则就守不住）。
+    """
+    native = re.findall(r"(?<![\w.$])(?:confirm|alert|prompt)\s*\(", HTML)
+    assert not native, f"又有人用原生弹窗（应走 askConfirm / 站内模态）：{native}"
+
+
+def test_confirm_modal_closes_resolve_the_promise():
+    """askConfirm 的 Promise 必须「任何关闭路径」都能落值：✕/遮罩/Esc 走 closeOneModal，
+    只有确认/取消按钮走 _confirmFinish —— closeOneModal 里必须有一个 confirm-modal
+    分支把挂着的 Promise 落成 false。少这个分支 = 用户按 Esc 后，后面那步删除/导入
+    既不发生也不报错（await 永远悬着）。"""
+    assert "_confirmResolve" in HTML and "function askConfirm(" in HTML
+    closer = re.search(r"function closeOneModal\(id\)\s*\{(.*?)\n\}", HTML, re.S)
+    assert closer, "closeOneModal 不见了？"
+    assert 'id === "confirm-modal"' in closer.group(1), \
+        "Esc/遮罩/✕ 关掉确认弹窗时没有把 Promise 落成 false"
+
+
+def test_touch_drag_lands_on_the_same_handlers_as_mouse_drag():
+    """触屏换状态不能只靠开编辑弹窗：HTML5 DnD 在触摸设备上不触发，
+    必须有一条 pointer 长按拖拽路径，且落点与鼠标 drop 是同一套
+    （moveTaskTo / askBlockedReason）—— 不许出现第二套"改状态"逻辑。"""
+    assert "(function bindTouchDnD()" in HTML, "触屏拖拽块不见了"
+    assert 'e.pointerType !== "touch"' in HTML, "触屏路径必须只接 touch（鼠标走原生 draggable）"
+    assert "touch-ghost" in HTML and "touch-dragging" in HTML, "缺跟手幽灵卡与原卡视觉态"
+    block = HTML[HTML.index("(function bindTouchDnD()"):]
+    block = block[:block.index("})();")]
+    assert "moveTaskTo(" in block and "askBlockedReason(" in block, \
+        "触屏拖拽没有落到鼠标拖拽同款的落点函数上"
+    assert "el.dataset.tid" in HTML, "任务卡得带上 tid（触屏路径不走 dataTransfer）"
+
+
+def test_toasts_stack_instead_of_overwriting():
+    """单槽 toast 顶掉上一条 = 连续操作只看得见最后一件。每条提示必须是
+    容器里独立的子项，并给堆叠设上限（>3 摘最老的），不许叠成一面墙。"""
+    assert "toast-item" in HTML, "toast 还是单槽覆盖"
+    assert re.search(r"children\.length > 3", HTML), "堆叠没有上限"
+    assert 'createElement("div")' in HTML[HTML.index("function toast("):HTML.index("function esc(")], \
+        "toast 必须为每条提示建独立元素"
+
+
+def test_task_modal_advanced_fields_are_collapsed():
+    """任务弹窗 12 个字段一屏平铺：里程碑/验收标准/代码位置/前置任务四项必须收进
+    <details> 折叠区（openTaskModal 对有值的老任务自动展开）；常用字段保持直接可见。"""
+    adv = re.search(r'<details class="adv-block" id="t-adv"[^>]*>(.*?)</details>', HTML, re.S)
+    assert adv, "任务弹窗缺高级折叠区（<details id=\"t-adv\">）"
+    for fid in ("t-milestone", "t-acceptance", "t-refs", "t-deps"):
+        assert f'id="{fid}"' in adv.group(1), f"{fid} 没收进折叠区"
+    for fid in ("t-title", "t-desc", "t-status", "t-priority", "t-due", "t-agent"):
+        pos = HTML.index(f'id="{fid}"')
+        assert pos < HTML.index('<details class="adv-block" id="t-adv"'), \
+            f"{fid} 是常用字段，不该被折叠"
+    # 有值自动展开：openTaskModal 必须写 t-adv.open
+    assert re.search(r'getElementById\("t-adv"\)', HTML), "openTaskModal 没有控制折叠区开合"
+
+
+def test_ai_failure_states_offer_a_path_to_settings():
+    """AI 失败只报错不给出口 = 用户正卡在受挫点还得自己找齿轮。报告面板与指令窗
+    两类失败态必须带「去 AI 设置」按钮（data-act 全局委托，气泡/面板里都能点）。"""
+    assert "function aiFailHint(" in HTML, "缺 AI 失败出口 helper"
+    assert HTML.count("aiFailHint(") >= 3, f"aiFailHint 只在 {HTML.count('aiFailHint(') - 1} 处失败态被使用（应≥2）"
+    # 静态出现 = 顶栏按钮 1 + helper 里的按钮 1；运行期 helper 被两处失败态复用（上一行管）
+    assert HTML.count('data-act="openAISettings"') >= 2, "去设置的按钮没接全局委托"
+
+
+def test_handoff_buttons_disclose_ai_cost():
+    """「生成 AGENTS.md / 会话提炼」是侧栏里仅有的烧 token、要等 10 秒以上的动作，
+    必须自己说破（✨AI 徽标 + 悬停说明），不能和两秒的本地复制按钮长得一模一样。"""
+    assert HTML.count('class="ai-badge"') == 2, "✨AI 徽标应恰好标在两个 AI 动作上"
+    assert HTML.count("消耗 token") >= 2, "徽标悬停提示必须说清要烧 token"
+
+
+def test_delete_task_wires_undo_into_the_toast():
+    """删除后的出口必须长在 toast 里（2026-11-30 二批）：toast 支持内联动作按钮，
+    deleteTask 真的把 undo-delete 接上了 —— 没接线的按钮是摆设，而 pytest 全绿。
+
+    ① toast(msg, opts) 要真的收第二个参数（动作按钮的载体）；
+    ② deleteTask 里 tid 必须在 editTaskId 被清空**之前**捕获（闭包晚一拍拿到 null）；
+    ③ 确认弹窗的文案要告诉用户「删错能撤销」，不能再说"不能撤销"。
+    """
+    assert re.search(r"function toast\(msg, opts\)", HTML), "toast 还不收动作参数"
+    assert "toast-act" in HTML, "toast 动作按钮没样式类"
+    fn = re.search(r"async function deleteTask\(\)\s*\{(.*?)\n\}", HTML, re.S)
+    assert fn, "deleteTask 不见了？"
+    body = fn.group(1)
+    assert "const tid = editTaskId" in body, "tid 要在 editTaskId 清空前捕获，否则撤销闭包拿到 null"
+    assert "undo-delete" in body, "删除成功后没有接撤销请求——按钮成了摆设"
+    assert "action:" in body and "撤销" in body, "删除 toast 没给撤销按钮"
+    assert "不能撤销" not in body, "确认文案还在说'不能撤销'，与撤销窗口自相矛盾"
 
 
 def _css_rule(selector: str) -> str:
@@ -322,8 +413,10 @@ def _css_rule(selector: str) -> str:
 
 def test_toast_gives_long_messages_time_to_be_read():
     assert re.search(r"Math\.min\(7000, 2200 \+", HTML), "toast 还是固定 2.2 秒"
-    # 只看 **#toast 这条规则**：注释里也提过同一串，按整份文本找等于在守注释
-    rule = _css_rule("#toast")
+    # 只看 **.toast-item 这条规则**：注释里也提过同一串，按整份文本找等于在守注释。
+    # 2026-11-30 起单槽 toast 改成堆叠（容器 #toast + 子项 .toast-item），
+    # 宽度与换行约束跟到子项身上——长路径撑出屏幕的病根还在每一条上。
+    rule = _css_rule(".toast-item")
     assert "max-width: min(760px" in rule, f"toast 的宽度上限没了（长路径会撑出屏幕）：{rule}"
     assert "word-break" in rule, f"toast 缺 word-break（长路径不换行）：{rule}"
 
@@ -336,11 +429,12 @@ def test_detail_view_has_loading_and_error_state():
 # ---------------- 弹窗语义、焦点与滚动 ----------------
 
 def test_every_modal_is_a_labeled_dialog():
-    """15 个弹窗都要能被读屏认出来；有标题 id 的用 aria-labelledby，没有的用 aria-label
-    （2026-10-06 新增第 14 个：inbox-modal 待拍板；2026-10-19 新增第 15 个：blocked-modal
-    —— 拖到「阻塞」时问一句原因）"""
+    """16 个弹窗都要能被读屏认出来；有标题 id 的用 aria-labelledby，没有的用 aria-label
+    （2026-10-06 新增第 14 个：inbox-modal 待拍板；2026-10-19 第 15 个：blocked-modal
+    —— 拖到「阻塞」时问一句原因；2026-11-30 第 16 个：confirm-modal 站内确认，
+    全站原生 confirm() 从此清零 —— 数量变了必须回头确认新弹窗带齐了语义）"""
     masks = re.findall(r'<div class="modal-mask" id="([^"]+)">\s*<div class="modal"[^>]*>', HTML)
-    assert len(masks) == 15, f"弹窗数量变了（{len(masks)}），确认是否有新弹窗漏加语义"
+    assert len(masks) == 16, f"弹窗数量变了（{len(masks)}），确认是否有新弹窗漏加语义"
     for mid in masks:
         block = HTML[HTML.index(f'<div class="modal-mask" id="{mid}">'):]
         tag = block.split("\n", 2)[1] if 'id="%s">' % mid in block else ""
@@ -759,3 +853,39 @@ def test_task_pagination_and_sample_banner_are_wired():
     assert 'setAttribute("data-act", "loadMoreTasks")' in HTML, \
         "加载更多按钮必须走 data-act 委托，不能挂内联 onclick"
     assert "loadMoreTasks" in ACTIONS_KEYS, "loadMoreTasks 没在 ACTIONS 表里登记"
+
+
+def test_handoff_page_export_defaults_to_redact():
+    """接手页是整套交接物里最容易被转发出去的单文件，导出必须默认脱敏（2026-10-28 P10）。
+
+    「完整交接包」一直有 🔒 开关、MCP 读工具默认 redact=true —— 接手页从前是
+    三条路径里唯一默认带明文的（按钮裸 fetch 不带参数，接口默认 redact=0）。
+    现在开关与交接包同款且默认开；要明文必须显式关，toast 也如实说破。
+    """
+    assert 'id="page-redact" checked' in HTML, "接手页脱敏开关必须默认打开"
+    assert 'aria-label="接手页导出时脱敏"' in HTML, "开关要有可访问名（placeholder 不算）"
+    # 请求按开关带 ?redact=1/0，不再是无参数的裸 fetch
+    assert re.search(r"fetch\(`/api/export/page/\$\{currentPid\}\$\{redact[^}]*\}`\)", HTML), \
+        "接手页请求必须携带开关决定 redact 参数"
+    assert "未脱敏，含明文" in HTML, "明文导出时 toast 必须说破（不能看起来和脱敏的一样）"
+
+
+def test_input_warnings_are_shown_not_swallowed():
+    """后端 warnings 的最后一公里（2026-11-30 三批）：界面不亮出来等于没说。
+
+    ① saveTask 要读回包的 warnings 并 toast（界面上日期是选择器、前置是下拉，
+       点不出非法值——这条是给脚本/集成兜底的防线活着的样子）；
+    ② saveMemory 带 warnings 时必须**替换**那句"有效期到 X"——用输入原文报成功
+       是撒谎：expires 没认出来 = 实际长期有效。
+    """
+    st = re.search(r"async function saveTask\(\)\s*\{(.*?)\n\}", HTML, re.S)
+    assert st, "saveTask 不见了？"
+    assert re.search(r"r\.warnings && r\.warnings\.length\) toast", st.group(1)), \
+        "任务保存没有亮出回包的 warnings"
+    sm = re.search(r"async function saveMemory\(\)\s*\{(.*?)\n\}", HTML, re.S)
+    assert sm, "saveMemory 不见了？"
+    body = sm.group(1)
+    assert re.search(r"if \(r\.warnings && r\.warnings\.length\) toast", body), \
+        "记忆保存没有亮出回包的 warnings"
+    assert re.search(r"warnings.*\n?\s*else toast\(r\.deduped", body, re.S), \
+        "带 warnings 时还在报「有效期到 X」——用输入原文报成功是撒谎"

@@ -77,7 +77,7 @@ function renderSummarizeResult(d) {
 
 async function applySummarize(modalId) {
   if (!summarizeData) return;
-  if (!confirm("将创建提炼出的任务，并更新「下一步行动」与交接说明，确认？")) return;
+  if (!(await askConfirm({ title: "应用到项目", text: "将创建提炼出的任务，并更新「下一步行动」与交接说明。", confirmText: "应用" }))) return;
   const btn = document.getElementById("summarize-apply-btn");
   btn.classList.add("ai-loading-btn");
   // 入库目标跟着**这次提炼**走，不跟着 currentPid 走：会话捕获里选了别的项目时，
@@ -290,7 +290,7 @@ async function openReport(rid) {
     document.getElementById("report-body").innerHTML =
       '<div class="r-loading" style="color:var(--red)">' + (rid ? "读取历史报告失败：" : "分析失败：")
       + esc(e.message) + '<br><br><button class="btn" data-act="openReport"' + retryArg
-      + '>重试</button></div>';
+      + '>重试</button>' + aiFailHint() + '</div>';
   }
 }
 
@@ -350,7 +350,7 @@ async function applySuggestion(btn) {
   const pid = btn.dataset.pid;
   const txt = btn.dataset.txt;
   if (!pid || !txt) return;
-  if (!confirm("把这条建议写入该项目的「下一步行动」？")) return;
+  if (!(await askConfirm({ title: "采纳建议", text: "把这条建议写入该项目的「下一步行动」？", confirmText: "写入" }))) return;
   try {
     const r = await api("/api/ai/apply-suggestions", {
       method: "POST",
@@ -385,6 +385,14 @@ function cmdAddMsg(cls, html) {
   div.innerHTML = html;
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
+}
+
+// AI 失败态的统一出口（2026-11-30 体验轮）：光报错不给出路，用户得自己去找右上角
+// 的齿轮图标。失败信息旁边直接给「去 AI 设置」——失败点往往就是端点/Key 配置，
+// openAiSettings 已在 ACTIONS 表里，data-act 全局委托在报告面板与聊天气泡里都能点。
+function aiFailHint() {
+  return '<div><button class="btn small" data-act="openAISettings" style="margin-top:8px">'
+    + '⚙ 去 AI 设置检查端点与 Key</button></div>';
 }
 
 const OP_TAG = { create_project: "新建项目", update_project: "改项目", delete_project: "删项目", create_task: "加任务", update_task: "改任务", delete_task: "删任务" };
@@ -447,7 +455,7 @@ async function sendCommand() {
       document.getElementById("cmd-exec-row").style.display = "none";
     }
   } catch (e) {
-    cmdAddMsg("ai", "❌ " + esc(e.message));
+    cmdAddMsg("ai", "❌ " + esc(e.message) + aiFailHint());
   }
   sendBtn.classList.remove("ai-loading-btn");
 }
@@ -595,7 +603,7 @@ async function generateHandoff() {
 async function applyHandoff() {
   const text = document.getElementById("ai-handoff-result").value.trim();
   if (!text) { toast("内容为空，先点「生成」试试"); return; }
-  if (!confirm("将生成的交接说明写入项目并覆盖现有内容？")) return;
+  if (!(await askConfirm({ title: "应用交接说明", text: "将生成的交接说明写入项目，并覆盖现有的交接说明内容。", confirmText: "覆盖写入" }))) return;
   try {
     await api("/api/projects/" + currentPid, { method: "PATCH",
       body: JSON.stringify({ handoff_note: text }) });

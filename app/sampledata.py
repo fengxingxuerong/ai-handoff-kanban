@@ -99,7 +99,16 @@ def sample_data() -> dict:
                 "background": "中文文本润色工具，当前已暂停。",
                 "handoff_note": "暂停中。恢复时先看项目文档确认当前实现进度与下一步计划。",
                 "next_action": "暂停中，暂无下一步",
-                "tasks": [],
+                # 50% 进度要有 1/2 完成任务撑着：0 任务却写 50% 会被「代码现实」
+                # 面板判成自相矛盾的假告警（2026-10-28 用户视角 P4）
+                "tasks": [
+                    {"id": "t9", "title": "润色规则梳理", "desc": "整理常用润色规则与词典，落成可复用配置",
+                     "status": "已完成", "priority": "中", "agent": "",
+                     "created_at": at(30), "updated_at": at(21), "done_at": at(21)},
+                    {"id": "t10", "title": "批量润色接口", "desc": "支持一次提交多篇文本批量返回",
+                     "status": "待办", "priority": "中", "agent": "",
+                     "created_at": at(28), "updated_at": at(20)},
+                ],
                 "created_at": at(35),
                 "updated_at": at(20),
             },
@@ -114,7 +123,16 @@ def sample_data() -> dict:
                 "background": "命令行扫描器，已完成实战评测。",
                 "handoff_note": "已完结。如需继续迭代可参考实战评测结果。",
                 "next_action": "已完结",
-                "tasks": [],
+                # 100% 进度 = 全部任务已完成：「已完成却一条任务都没有」是新用户
+                # 第一眼就会怀疑数据算错的形状（2026-10-28 用户视角 P4）
+                "tasks": [
+                    {"id": "t11", "title": "命令行扫描器实现", "desc": "核心扫描流程与报告输出",
+                     "status": "已完成", "priority": "低", "agent": "",
+                     "created_at": at(55), "updated_at": at(45), "done_at": at(45)},
+                    {"id": "t12", "title": "实战评测与结论归档", "desc": "跑完评测集，结论写进项目文档",
+                     "status": "已完成", "priority": "低", "agent": "",
+                     "created_at": at(50), "updated_at": at(40), "done_at": at(40)},
+                ],
                 "created_at": at(60),
                 "updated_at": at(40),
             },

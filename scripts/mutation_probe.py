@@ -121,7 +121,7 @@ MUTATIONS: list[dict] = [
         "old": "    if (d - today).days <= 2:",
         "new": "    if (d - today).days <= 1:",
         "why": "临期窗口从 2 天改成 1 天：/api/stats 的 duesoon 与卡片徽章一起错",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py", "tests/test_v110_features.py"],
+        "tests": ['tests/test_pure_modules.py', 'tests/test_v110_features.py'],
     },
     {
         "id": "due_overdue_boundary",
@@ -129,7 +129,7 @@ MUTATIONS: list[dict] = [
         "old": "    if d < today:",
         "new": "    if d <= today:",
         "why": "今天到期算成逾期：边界错了半天（今天整天被判逾期）",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py", "tests/test_v110_features.py"],
+        "tests": ['tests/test_pure_modules.py', 'tests/test_v110_features.py'],
     },
     {
         "id": "due_ignore_done",
@@ -137,7 +137,7 @@ MUTATIONS: list[dict] = [
         "old": '    if not due or t.get("status") == "已完成":',
         "new": "    if not due:",
         "why": "已完成的任务也报逾期：仪表盘凭空多出逾期数",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py", "tests/test_v110_features.py"],
+        "tests": ['tests/test_pure_modules.py', 'tests/test_v110_features.py'],
     },
     {
         "id": "due_normalize_formats",
@@ -145,7 +145,7 @@ MUTATIONS: list[dict] = [
         "old": '    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d"):',
         "new": '    for fmt in ("%Y-%m-%d",):',
         "why": "只认连字符：`2026/9/5` 与 `2026.09.05` 导入后被清空（截止日期静默丢失）",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py", "tests/test_data_io.py", "tests/test_v110_features.py"],
+        "tests": ['tests/test_pure_modules.py', 'tests/test_data_io.py', 'tests/test_v110_features.py'],
     },
     {
         "id": "guard_host_ipv6",
@@ -177,7 +177,7 @@ MUTATIONS: list[dict] = [
         "old": "        if not dep or dep in seen or dep not in valid_ids or len(out) >= MAX_DEPS:",
         "new": "        if not dep or dep in seen or len(out) >= MAX_DEPS:",
         "why": "不再过滤『指向不存在任务』的脏依赖：拓扑序与可执行判断会被幽灵前置卡死",
-        "tests": ["tests/test_pure_modules.py", "tests/test_task_deps.py", "tests/test_api.py"],
+        "tests": ['tests/test_pure_modules.py', 'tests/test_task_deps.py'],
     },
 {
         # 2026-10-07 executable_tasks 的就绪判定抽成共享谓词 deps_blocking（与 /api/inbox 同一口径），
@@ -230,7 +230,7 @@ MUTATIONS: list[dict] = [
         "old": '        "next": bool(next_action) and next_action not in PLACEHOLDER_ACTIONS,',
         "new": '        "next": bool(next_action),',
         "why": "占位词（无 / 暂停中 等）也算下一步：就绪度虚高，正是当初两份实现漂移的那条规则",
-        "tests": ["tests/test_readiness.py", "tests/test_api.py"],
+        "tests": ['tests/test_readiness.py'],
     },
     {
         "id": "readiness_handoff_weight",
@@ -238,7 +238,7 @@ MUTATIONS: list[dict] = [
         "old": '    ("handoff", "交接说明已填写（给智能体）", 35),',
         "new": '    ("handoff", "交接说明已填写（给智能体）", 20),',
         "why": "交接说明权重从 35 降到 20：总分与缺什么的排序都变，界面与接手页必须一起变",
-        "tests": ["tests/test_readiness.py", "tests/test_api.py", "tests/test_handoff_page.py"],
+        "tests": ['tests/test_readiness.py', 'tests/test_handoff_page.py'],
     },
     {
         "id": "idem_ref_truncate",
@@ -246,7 +246,7 @@ MUTATIONS: list[dict] = [
         "old": "    if len(ref) <= 80:\n        return ref",
         "new": "    if len(ref) <= 80:\n        return ref[:48]",
         "why": "复现历史真缺陷：超长幂等键改回简单截断 → 两条不同请求撞同一个键，静默返回错记录",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py", "tests/test_misc.py"],
+        "tests": ['tests/test_pure_modules.py', 'tests/test_misc.py'],
     },
     {
         "id": "redact_skips_chinese_password",
@@ -254,7 +254,7 @@ MUTATIONS: list[dict] = [
         "old": '    (r"(?i)(密码|口令|密钥|授权码)(\\s*[：:=]\\s*)([^\\s，。；,;、]{4,})", r"\\1\\2" + MASK_MARK),\n',
         "new": "",
         "why": "脱敏规则去掉中文密码行：密码=Sup3rSecret! 这类最常见的中文写法原样进交接包（黑盒探索 2026-10-08）",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py"],
+        "tests": ['tests/test_pure_modules.py'],
     },
     {
         "id": "patch_merge_reports_400_not_422",
@@ -262,7 +262,7 @@ MUTATIONS: list[dict] = [
         "old": '        raise HTTPException(422, f"字段校验失败：{e.errors()[0].get(\'msg\', \'非法值\')}") from None',
         "new": '        raise HTTPException(400, f"字段校验失败：{e.errors()[0].get(\'msg\', \'非法值\')}") from None',
         "why": "PATCH 非法枚举回 400 而不是 422：约定 6 的白名单契约按 422 口径，前端与智能体按 422 提示校验错误（黑盒探索 2026-10-08）",
-        "tests": ["tests/test_api.py"],
+        "tests": ['tests/test_api.py::test_patch_invalid_enum_returns_422_not_500'],
     },
     {
         "id": "export_all_prefetch_disabled",
@@ -270,7 +270,7 @@ MUTATIONS: list[dict] = [
         "old": '    if "git" not in (omit or set()):\n        prefetch_snapshots([p.get("repo_path", "") for p in projects])',
         "new": "",
         "why": "全项目交接包回到 git 串行探测：冷态 1000 项目中位 5.8s/max 56s（bench 2026-10-08），导出接口被几十个仓库拖死",
-        "tests": ["tests/test_git.py", "tests/test_api.py"],
+        "tests": ['tests/test_git.py'],
     },
 {
         "id": "stats_stalled_never_fires",
@@ -302,7 +302,7 @@ MUTATIONS: list[dict] = [
         "old": '    (r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "****@****"),\n',
         "new": "",
         "why": "脱敏规则里去掉邮箱：交接包把邮箱原样发给别的机器",
-        "tests": ["tests/test_api.py"],
+        "tests": ['tests/test_api.py::test_export_redact_hides_secrets'],
     },
     {
         "id": "sections_unknown_silently_ignored",
@@ -312,7 +312,7 @@ MUTATIONS: list[dict] = [
                "可选：{'、'.join(HANDOFF_SECTIONS)}\")",
         "new": "        if name not in HANDOFF_SECTIONS:\n            continue",
         "why": "裁剪小节时遇到不认识的名字静默忽略：调用方以为裁掉了，实际整包原样发出",
-        "tests": ["tests/test_api.py", "tests/test_mcp_server.py"],
+        "tests": ['tests/test_api.py::test_handoff_sections_can_be_omitted_over_http'],
     },
     {
         "id": "budget_thresholds_loosened",
@@ -320,7 +320,7 @@ MUTATIONS: list[dict] = [
         "old": "def context_budget(text: str, warn_lines: int = 150, over_lines: int = 300) -> dict:",
         "new": "def context_budget(text: str, warn_lines: int = 600, over_lines: int = 1200) -> dict:",
         "why": "尺寸档位阈值整体放宽 4 倍：过载提示永远不出现，长包静默超窗",
-        "tests": ["tests/test_api.py", "tests/test_misc.py", "tests/test_mcp_server.py"],
+        "tests": ['tests/test_misc.py'],
     },
     {
         "id": "cycle_break_disabled",
@@ -336,7 +336,7 @@ MUTATIONS: list[dict] = [
         "old": "MAX_DEPS = 10",
         "new": "MAX_DEPS = 3",
         "why": "单任务依赖上限 10 → 3：超过的依赖被静默丢弃，交接包里的先后顺序悄悄变",
-        "tests": ["tests/test_pure_modules.py", "tests/test_task_deps.py", "tests/test_api.py"],
+        "tests": ['tests/test_pure_modules.py', 'tests/test_task_deps.py'],
     },
     {
         "id": "today_hard_cap_shrunk",
@@ -344,7 +344,7 @@ MUTATIONS: list[dict] = [
         "old": "    shown = max(1, min(limit, 200))",
         "new": "    shown = max(1, min(limit, 5))",
         "why": "今日待办硬上限 200 → 5：limit 传 30 也只回 5 条（截断契约被改）",
-        "tests": ["tests/test_scale.py", "tests/test_v110_features.py", "tests/test_api.py", "tests/test_mcp_server.py"],
+        "tests": ['tests/test_scale.py', 'tests/test_v110_features.py'],
     },
     {
         "id": "repo_match_drops_longest_specificity",
@@ -392,7 +392,7 @@ MUTATIONS: list[dict] = [
         "old": '    return f"http://127.0.0.1:{port}{path}"',
         "new": '    return f"http://127.0.0.1:18321{path}"',
         "why": "交接包里的实时直链端口写死成 18321：自定义端口部署时智能体拿到死链",
-        "tests": ["tests/test_api.py", "tests/test_mcp_server.py"],
+        "tests": ['tests/test_mcp_server.py::test_local_link_port_follows_kanban_port_env'],
     },
     {
         "id": "readiness_active_narrowed",
@@ -400,7 +400,7 @@ MUTATIONS: list[dict] = [
         "old": '        "active": any(t.get("status") in ("进行中", "待审查", "已完成") for t in tasks),',
         "new": '        "active": any(t.get("status") in ("进行中",) for t in tasks),',
         "why": "只把『进行中』算推进：全做完的项目反而掉 10 分（已完成不算数）",
-        "tests": ["tests/test_readiness.py", "tests/test_api.py"],
+        "tests": ['tests/test_readiness.py'],
     },
     {
         "id": "progress_no_clamp",
@@ -408,7 +408,7 @@ MUTATIONS: list[dict] = [
         "old": '            p["progress"] = max(0, min(100, int(p.get("progress", 0))))',
         "new": '            p["progress"] = int(p.get("progress", 0))',
         "why": "进度不再钳到 0-100：导入脏数据后进度条画出界（-5 / 300）",
-        "tests": ["tests/test_data_io.py", "tests/test_api.py"],
+        "tests": ['tests/test_data_io.py'],
     },
     {
         "id": "today_loses_priority_sort",
@@ -417,7 +417,7 @@ MUTATIONS: list[dict] = [
                'x.get("due_date") or "9999-12-31"))',
         "new": '    out.sort(key=lambda x: x.get("due_date") or "9999-12-31")',
         "why": "今日待办不再按优先级排：高优先任务被埋在无截止的杂事后面",
-        "tests": ["tests/test_v110_features.py", "tests/test_api.py"],
+        "tests": ['tests/test_v110_features.py'],
     },
     {
         "id": "save_export_allows_relative_path",
@@ -425,7 +425,7 @@ MUTATIONS: list[dict] = [
         "old": "        if not target.is_absolute():",
         "new": "        if False:",
         "why": "保存交接包允许相对路径：按服务进程当前目录解析，黑名单完全拦不到（会写到应用自己身上）",
-        "tests": ["tests/test_security.py", "tests/test_api.py", "tests/test_agent_files.py"],
+        "tests": ['tests/test_security.py', 'tests/test_agent_files.py'],
     },
     {
         # 2026-10-07 对抗性审查：同形守卫在 main.py 有两处（save_export 的 409 与
@@ -436,7 +436,7 @@ MUTATIONS: list[dict] = [
         "old": '        if target.exists() and not body.overwrite:\n            # 与 /api/export/agent-files 同一口径',
         "new": "        if False:\n            # 与 /api/export/agent-files 同一口径",
         "why": "已存在文件也不拦：默认指向仓库 AGENTS.md 的那一次会把用户手写内容静默覆盖",
-        "tests": ["tests/test_security.py", "tests/test_api.py", "tests/test_agent_files.py"],
+        "tests": ['tests/test_security.py', 'tests/test_agent_files.py'],
     },
     {
         "id": "save_export_suffix_whitelist_off",
@@ -444,7 +444,7 @@ MUTATIONS: list[dict] = [
         "old": "        if suffix not in EXPORT_SUFFIXES:",
         "new": "        if False:",
         "why": "后缀白名单关掉：可以把交接内容写成 .exe / .bat（落盘即执行面）",
-        "tests": ["tests/test_security.py", "tests/test_api.py", "tests/test_agent_files.py"],
+        "tests": ['tests/test_security.py', 'tests/test_agent_files.py'],
     },
     {
         "id": "forbidden_roots_drops_appdata",
@@ -452,7 +452,7 @@ MUTATIONS: list[dict] = [
         "old": '        roots.append(Path(home) / "AppData")',
         "new": "        pass",
         "why": "系统目录黑名单去掉 AppData：除临时目录外的 AppData 都可写（诱导落盘通路）",
-        "tests": ["tests/test_security.py", "tests/test_api.py", "tests/test_agent_files.py"],
+        "tests": ['tests/test_security.py', 'tests/test_agent_files.py'],
     },
     {
         # 2026-10-14 新增：判定本体拆到 app/security.py 时顺手把这条 fail-closed 分支纳入门禁。
@@ -477,10 +477,10 @@ MUTATIONS: list[dict] = [
     {
         "id": "search_truncated_flag_off",
         "file": "app/main.py",
-        "old": '                    return {"results": out, "truncated": True, "limit": limit}',
-        "new": '                    return {"results": out, "truncated": False, "limit": limit}',
+        "old": '                return {"results": out, "truncated": True, "limit": limit}',
+        "new": '                return {"results": out, "truncated": False, "limit": limit}',
         "why": "搜索命中上限却报 truncated=false：智能体把『只给你 30 条』当成『只有 30 条』",
-        "tests": ["tests/test_api.py", "tests/test_mcp_server.py"],
+        "tests": ['tests/test_api.py::test_search_reports_truncation_instead_of_making_the_caller_guess'],
     },
     {
         "id": "search_limit_ceiling_raised",
@@ -488,7 +488,7 @@ MUTATIONS: list[dict] = [
         "old": "    limit = max(1, min(50, int(limit)))",
         "new": "    limit = max(1, min(5000, int(limit)))",
         "why": "搜索上限 50 → 5000：一次拖出整份看板，与前端/MCP 的封顶口径分叉",
-        "tests": ["tests/test_api.py", "tests/test_mcp_server.py"],
+        "tests": ['tests/test_api.py::test_search_limit_is_clamped_to_the_ceiling'],
     },
     {
         # 2026-10-07 清洗实现搬进 app/journal.py，探针目标随迁（与 monkeypatch 点同址）
@@ -497,7 +497,7 @@ MUTATIONS: list[dict] = [
         "old": "    if len(j) > MAX_JOURNAL:",
         "new": "    if False:",
         "why": "过程记录条数不再封顶：projects.json 悄悄变胖（读写变慢、备份变大、交接包变长）",
-        "tests": ["tests/test_api.py", "tests/test_storage_limits.py"],
+        "tests": ['tests/test_storage_limits.py'],
     },
     {
         # 2026-10-07 随实现迁到 app/journal.py；时钟注入后该行不再含 now_str()
@@ -506,7 +506,7 @@ MUTATIONS: list[dict] = [
         "old": '    j.append({"time": when, "text": (text or "")[:MAX_JOURNAL_TEXT]})',
         "new": '    j.append({"time": when, "text": (text or "")})',
         "why": "单条记录不再截到 500 字：与声明的上限分叉（智能体写 1200 字，落盘却是全量）",
-        "tests": ["tests/test_storage_limits.py", "tests/test_api.py"],
+        "tests": ['tests/test_storage_limits.py'],
     },
     {
         # 2026-10-06 起 journal 超限改为「折叠成摘要」而不是直接截断（对标 Beads 语义压缩）。
@@ -520,13 +520,15 @@ MUTATIONS: list[dict] = [
         "tests": ["tests/test_storage_limits.py", "tests/test_p1_absorb.py"],
     },
     {
-        # 2026-10-07 clean_acceptance 随清洗簇搬进 app/journal.py，探针目标同步
+        # 2026-10-07 clean_acceptance 随清洗簇搬进 app/journal.py，探针目标同步。
+        # 2026-11-30 起入参边界改「拒绝」（由 acceptance_still_truncates 盯），
+        # 本条只盯读路径（导入 / _sanitize 老数据自愈）的限量 —— 两条合起来才完整。
         "id": "acceptance_no_cap",
         "file": "app/journal.py",
         "old": "        if len(out) >= MAX_ACCEPTANCE_ITEMS:",
         "new": "        if False:",
-        "why": "验收标准条数不再封顶：模型吐 500 条就长在任务里，交接包跟着膨胀",
-        "tests": ["tests/test_p1_absorb.py", "tests/test_mcp_server.py"],
+        "why": "读路径条数不再封顶：导入/老数据自愈时模型吐 500 条就长在任务里",
+        "tests": ["tests/test_p1_absorb.py::test_acceptance_read_path_still_caps_and_truncates"],
     },
     {
         "id": "memory_expiry_ignored",
@@ -561,7 +563,7 @@ MUTATIONS: list[dict] = [
         "old": "    recovered, _DATA_RECOVERED = _DATA_RECOVERED, False",
         "new": "    recovered, _DATA_RECOVERED = _DATA_RECOVERED, _DATA_RECOVERED",
         "why": "自愈标记上报后不清：每次列表都弹『数据刚被救回来』，且 MCP 会反复警告",
-        "tests": ["tests/test_restore.py", "tests/test_api.py"],
+        "tests": ['tests/test_restore.py'],
     },
     {
         # 2026-10-07 对抗性审查：`return min(n, hi)` 在 usage_stats.py 有两处
@@ -715,7 +717,7 @@ MUTATIONS: list[dict] = [
         "old": '    else:\n        t.pop("blocked_reason", None)\n    if body.status == "已完成":',
         "new": '    else:\n        pass\n    if body.status == "已完成":',
         "why": "离开阻塞后原因字段留在盘上：字段语义不闭合（卡片虽按状态门控，交接导出与将来新增的读路径未必）",
-        "tests": ["tests/test_api.py"],
+        "tests": ['tests/test_api.py::test_blocked_reason_lives_and_dies_with_the_blocked_status'],
     },
     {
         "id": "stale_done_never_flags",
@@ -731,7 +733,7 @@ MUTATIONS: list[dict] = [
         "old": '                return False, {"ok": True, "deduped": True, "memory": m}',
         "new": '                return False, {"ok": True, "deduped": True, "memory": entry}',
         "why": "去重命中却返回盘上不存在的 id：调用方拿它删除/引用会 404（2026-10-19 修的旧缺陷）",
-        "tests": ["tests/test_api.py", "tests/test_v110_features.py"],
+        "tests": ['tests/test_v110_features.py'],
     },
     {
         "id": "refs_url_flagged_missing",
@@ -780,7 +782,7 @@ MUTATIONS: list[dict] = [
                "    return f\" · ⛔ 阻塞中{'：' + reason if reason else ''}（先解阻塞，别直接开工）\"",
         "new": "    return \"\"",
         "why": "MCP 可做列表不带 ⛔ 标记：/today 里的阻塞标记到了 next_task 就消失，代理拿到的『现在可以做』是句谎话",
-        "tests": ["tests/test_mcp_server.py"],
+        "tests": ['tests/test_mcp_server.py::test_next_task_tool_marks_blocked_tasks'],
     },
     {
         # 2026-10-21 第七轮竞品吸取：接手包 sections/since（上下文切片与增量）
@@ -794,7 +796,7 @@ MUTATIONS: list[dict] = [
                "            continue\n"
                "        out.add(name)",
         "why": "不认识的 sections 被静默忽略：调用方以为只要了 tasks，实际拿到一整包（或以为字段名拼对了）",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py"],
+        "tests": ['tests/test_pure_modules.py'],
     },
     {
         "id": "context_since_exclusive",
@@ -802,7 +804,7 @@ MUTATIONS: list[dict] = [
         "old": "    return parsed.strftime(\"%Y-%m-%d %H:%M\") >= since[:16]",
         "new": "    return parsed.strftime(\"%Y-%m-%d %H:%M\") > since[:16]",
         "why": "since 改成开区间：与 generated_at 同分钟发生的改动会漏掉（重复可忍，漏一条会让代理以为没发生）",
-        "tests": ["tests/test_pure_modules.py", "tests/test_api.py"],
+        "tests": ['tests/test_pure_modules.py'],
     },
     {
         "id": "context_delta_filters_start_here",
@@ -811,7 +813,7 @@ MUTATIONS: list[dict] = [
         "new": "    ready = ([t for t in executable_tasks(tasks) if task_changed(t)]\n"
                "             if wanted_section(\"start_here\") else [])",
         "why": "增量包把 start_here 也裁成「只列变化的」：没变化时看起来没事可做，恰恰丢掉接手方最需要的一节",
-        "tests": ["tests/test_api.py"],
+        "tests": ['tests/test_api.py::test_context_since_returns_only_changed_tasks_and_memories'],
     },
     {
         "id": "project_readiness_not_in_detail",
@@ -819,7 +821,7 @@ MUTATIONS: list[dict] = [
         "old": '    p["readiness"] = {"score": _readiness_score(p), "items": _readiness_items(p)}',
         "new": '    p.pop("readiness", None)',
         "why": "详情不再随项目返回就绪度：前端只能退回全局 stats 旧快照，建完任务左侧还写着「没有任务清单」",
-        "tests": ["tests/test_api.py"],
+        "tests": ['tests/test_api.py::test_project_detail_readiness_tracks_task_changes'],
     },
     {
         "id": "today_blocked_reason_dropped",
@@ -827,7 +829,7 @@ MUTATIONS: list[dict] = [
         "old": '                "blocked_reason": t.get("blocked_reason") or "",',
         "new": '                "blocked_reason": "",',
         "why": "今日列表不再带阻塞原因：代理只看到「阻塞中」，仍可能把它当普通待办直接开工",
-        "tests": ["tests/test_api.py", "tests/test_mcp_server.py"],
+        "tests": ['tests/test_mcp_server.py::test_today_tool_carries_blocked_reason'],
     },
     {
         "id": "repo_watch_baseline_write_unlocked",
@@ -1051,7 +1053,7 @@ MUTATIONS: list[dict] = [
         "old": "#memory-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }",
         "new": "#memory-form { display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 8px; }",
         "why": "记忆表单不换行：四个控件在 328px 侧栏里把「存」按钮挤出面板 88px，点上去命中隔壁列",
-        "tests": ["tests/test_frontend.py", "tests/test_frontend_e2e.py"],
+        "tests": ['tests/test_frontend.py'],
     },
     {
         "id": "memory_text_input_cannot_shrink",
@@ -1059,7 +1061,7 @@ MUTATIONS: list[dict] = [
         "old": "#memory-form #memory-text { flex: 1 1 120px; min-width: 0; }",
         "new": "#memory-form #memory-text { flex: 1 1 120px; }",
         "why": "输入框保留默认 min-width：内容再短也不肯收缩，整行照样溢出面板",
-        "tests": ["tests/test_frontend.py", "tests/test_frontend_e2e.py"],
+        "tests": ['tests/test_frontend.py'],
     },
     {
         "id": "detail_head_back_into_scroll_area",
@@ -1455,6 +1457,74 @@ MUTATIONS: list[dict] = [
         "why": "甘特刻度重新覆盖任务名列：日期轴与右侧任务条横向错位",
         "tests": ["tests/test_frontend_e2e.py::test_gantt_keeps_short_bars_proportional_and_ticks_inside_axis"],
     },
+    {
+        # 2026-11-26 同类项目吸收轮（Kanboard TaskSearchFilterTest 的评论也参与搜索）
+        "id": "search_ignores_journal_entries",
+        "file": "app/main.py",
+        "old": '                    " ".join(str(j.get("text", "")) if isinstance(j, dict) else str(j)\n                             for j in (t.get("journal") or [])),',
+        "new": '                    "",',
+        "why": "搜索不再看过程记录：写进 journal 的排查结论/决策永远搜不到，等于进了黑洞",
+        "tests": ["tests/test_reference_kanban_contracts.py::test_task_search_matches_journal_entries"],
+    },
+    {
+        # Kanboard TaskSearchFilterTest::testMatchTaskId（`#2` 按任务号）
+        "id": "search_hash_id_not_exact",
+        "file": "app/main.py",
+        "old": '    id_query = q[1:].strip().lower() if q.startswith("#") else ""',
+        "new": '    id_query = ""',
+        "why": "`#<任务号>` 退回普通文本搜索：一键复制的任务号在搜索框里搜不到",
+        "tests": ["tests/test_reference_kanban_contracts.py::test_task_search_accepts_hash_task_id"],
+    },
+    {
+        # Vikunja TestTaskLimits::update keeps an existing long title
+        "id": "patch_merge_rejects_stored_overlong",
+        "file": "app/main.py",
+        "old": '        from_current = {err["loc"][0] for err in e.errors()\n                        if err.get("loc") and err["loc"][0] not in changes}',
+        "new": '        from_current = set()',
+        "why": "存量旧值撞新上限时不再豁免：历史/导入留下的超长标题让只改状态也 422",
+        "tests": ["tests/test_reference_kanban_contracts.py::test_patch_unrelated_field_survives_a_stored_over_long_title"],
+    },
+    # ---------------- 2026-11-30：用户视角遗留收口（P2/P5/P10/P4，157→161） ----------------
+    {
+        # 2026-10-28 用户视角 P2：min_length 在 strip 之前校验，"   " 落成无名卡片，
+        # 导出/恢复再把它当「缺名称」丢弃 —— 同一份数据两种口径。
+        "id": "blank_name_passes_again",
+        "file": "app/fields.py",
+        "old": "    return v.strip() if isinstance(v, str) else v",
+        "new": "    return v if isinstance(v, str) else v",
+        "why": "名称/标题不再先 strip：纯空白落成无名卡片，导出再导入凭空消失",
+        "tests": ["tests/test_api.py::test_blank_names_are_rejected_not_stored"],
+    },
+    {
+        # 2026-10-28 用户视角 P5：入参超限从「静默截断」改成「422 说人话」；
+        # 本条盯入参边界。读路径（导入/老数据自愈）的 clean_acceptance 仍由
+        # acceptance_no_cap 盯着 —— 两条合起来才是完整的上限契约。
+        "id": "acceptance_still_truncates",
+        "file": "app/schemas.py",
+        "old": "                if len(s) > MAX_ACCEPTANCE_TEXT:",
+        "new": "                if False:",
+        "why": "验收标准单条超长退回静默截断：用户以为内容存上了，实际少了一半",
+        "tests": ["tests/test_p1_absorb.py::test_acceptance_overlong_item_is_rejected_on_every_write_path"],
+    },
+    {
+        # 2026-10-28 用户视角 P10：接手页是整套交接物里最容易被转发出去的单文件，
+        # 从前三条路径里唯一默认带明文（按钮裸 fetch 不带参数）。
+        "id": "page_export_redact_toggle_lost",
+        "file": "web/index.html",
+        "old": '<input type="checkbox" id="page-redact" checked aria-label="接手页导出时脱敏">',
+        "new": '<input type="checkbox" id="page-redact" aria-label="接手页导出时脱敏">',
+        "why": "接手页脱敏开关不再默认打开：最容易被发出去的那份又默认带明文",
+        "tests": ["tests/test_frontend.py::test_handoff_page_export_defaults_to_redact"],
+    },
+    {
+        # 2026-10-28 用户视角 P4：已完成项目 2/2 完成却标 60% = 自相矛盾的假告警
+        "id": "sample_progress_contradiction_back",
+        "file": "app/sampledata.py",
+        "old": '                "progress": 100,',
+        "new": '                "progress": 60,',
+        "why": "示例 D 的进度不再由完成任务撑着：新用户第一眼就怀疑数据算错",
+        "tests": ["tests/test_misc.py::test_sample_c_and_d_progress_matches_tasks"],
+    },
 ]
 
 
@@ -1486,10 +1556,16 @@ def run_tests(files: list[str], timeout: int) -> tuple[str, float]:
     签名保持两参不动：契约用例 monkeypatch 的 `lambda files, timeout` 靠它活着。
     """
     t0 = time.time()
+    # pytest 内部超时要比 subprocess 的兜底早一步：挂住的变异由它判红、留下"哪条用例挂住"
+    # 的现场。上限 120s（E2E 在慢机上正常也能跑到 40s+），下限 10s 防呆。
+    inner = max(10, min(120, int(timeout) - 5))
     try:
         r = subprocess.run(
-            [PY, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--no-cov",
-             "-x", "-n", "0", *files],
+            # `-o addopts=` 必须显式清空：pytest.ini 的 addopts 带 `--reruns 2`，而探针只问
+            # “变异后测试红不红”，重跑只会把每条被杀探针的耗时放大 ~3 倍（实测 2.9s vs 0.9s）。
+            # `--timeout` 仍显式给：挂起的变异要尽快判红，别等 subprocess 的 600s 兜底。
+            [PY, "-m", "pytest", "-q", "-o", "addopts=", "-p", "no:cacheprovider",
+             "--no-cov", "-x", "-n", "0", "--timeout", str(inner), *files],
             cwd=str(_current_root()), capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout,
         )
@@ -1743,6 +1819,48 @@ def _execute(todo: list[dict], timeout: int, workers: int) -> list[dict]:
     return results
 
 
+_E2E_MARK = "test_frontend_e2e"
+
+
+def _split_e2e(todo: list[dict]) -> tuple[list[dict], list[dict]]:
+    """按「要不要开真浏览器」分两批。
+
+    为什么分（2026-11-26 实测）：E2E killer 单跑 7.5s，混在 8 worker 里被浏览器争抢到
+    20–43s/条；把它拎出来低并发跑，静态/单用例那批也不会再被它拖住。
+    """
+    e2e: list[dict] = []
+    rest: list[dict] = []
+    for m in todo:
+        (e2e if any(_E2E_MARK in t for t in (m.get("tests") or [])) else rest).append(m)
+    return rest, e2e
+
+
+def _execute_grouped(todo: list[dict], timeout: int, workers: int) -> list[dict]:
+    """两段式调度：非浏览器段用满 workers，E2E 段限并发（防浏览器争抢）。
+
+    结果仍按 todo 原顺序返回 —— 与 `_execute` 同一份输出契约。
+    workers <= 1（串行老路径）或没有 E2E 探针时，退回原样 `_execute`。
+    """
+    if workers <= 1 or len(todo) < 2:
+        return _execute(todo, timeout, workers)
+    rest, e2e = _split_e2e(todo)
+    if not e2e or not rest:
+        return _execute(todo, timeout, workers)
+
+    t0 = time.time()
+    # 非浏览器段没有"正常要跑 40s"的用例（单条最慢 4s），超时收窄到 60s：
+    # 挂起型变异不必陪等 120s，能早一半判红。
+    rest_timeout = min(int(timeout), 60)
+    print(f"[1/2] 非浏览器 {len(rest)} 条 · {workers} workers · 超时 {rest_timeout}s", flush=True)
+    got = {r["id"]: r for r in _execute(rest, rest_timeout, workers)}
+    t1 = time.time()
+    e2e_workers = max(2, min(3, workers // 2))
+    print(f"[2/2] 真浏览器 {len(e2e)} 条 · {e2e_workers} workers（防浏览器争抢）", flush=True)
+    got.update({r["id"]: r for r in _execute(e2e, timeout, e2e_workers)})
+    print(f"分段耗时：非浏览器 {t1 - t0:.1f}s / 浏览器 {time.time() - t1:.1f}s", flush=True)
+    return [got[m["id"]] for m in todo]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="变异探针：找测试看不出来的语义盲区")
     ap.add_argument("--only", default="", help="只跑这些 id（逗号分隔）")
@@ -1780,7 +1898,7 @@ def main() -> int:
                                 "started": time.strftime("%Y-%m-%d %H:%M:%S")},
                                ensure_ascii=False), encoding="utf-8")
     try:
-        results = _execute(todo, args.timeout, args.workers)
+        results = _execute_grouped(todo, args.timeout, args.workers)
     finally:
         # 外部信号杀掉时走不到这里 —— 所以 _probe_is_running() 还得认"进程已不在"的陈锁
         lock.unlink(missing_ok=True)

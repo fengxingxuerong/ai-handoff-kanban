@@ -118,6 +118,17 @@ MAX_PROJECT_REPO_PATH = 500
 MAX_TASK_AGENT = 60
 
 
+def strip_not_blank(v: str) -> str:
+    """名称类字段的 mode="before" 清洗：去首尾空白，空串交给 Field 的 min_length 挡成 422。
+
+    「   」从前能溜过校验落成一张**无名卡片**，而导入/恢复把无名条目判成
+    「缺名称 —— 留下会让整个看板读不回来」跳过：同一份数据在写入口与恢复口
+    两种口径，导出再导入就凭空消失（2026-10-28 用户视角 P2）。先 strip 再判
+    min_length，让 HTTP / MCP / 恢复三处说同一句话。
+    """
+    return v.strip() if isinstance(v, str) else v
+
+
 def _clean_milestones(v) -> list[dict]:
     """清洗项目的里程碑数组：`[{name, done?}]`。
 

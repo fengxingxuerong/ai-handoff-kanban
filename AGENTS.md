@@ -28,7 +28,7 @@
 
 | 路径 | 职责 |
 | --- | --- |
-| `app/main.py` | 全部 HTTP 接口 + 数据层 + 监管/指令/交接/AGENTS.md 生成 + 调度线程。**2026-09-26 起分轮拆出（3596 行 → 现 3255 行、下表 30 个模块）；2026-10-24 又拆出 fields / schemas / sampledata / service（3539 → 3255 行）**，本文件只留路由编排、数据层临界区与有全局状态的部分 |
+| `app/main.py` | 全部 HTTP 接口 + 数据层 + 监管/指令/交接/AGENTS.md 生成 + 调度线程。**历史分轮拆出**：2026-09-26 起 3596 行 → 3255 行（下表 30 个模块）；2026-10-24 又拆出 fields / schemas / sampledata / service（3539 → 3255 行），此后随功能增长继续回升 —— **当前行数不写进文档**（写死即漂移，曾实测文档写 3255 而磁盘 3815），要现值跑 `wc -l app/main.py`。本文件只留路由编排、数据层临界区与有全局状态的部分 |
 | `app/taskgraph.py` | 任务依赖图：`clean_deps` / `task_graph` / `has_cycle` / `topo_order` / `_break_dep_cycles` / `executable_tasks` / `deps_blocking`（与 /api/inbox 共用的"被前置挡住"谓词，2026-10-07 抽出）/ `_dedupe_ids` / `clean_refs`（纯函数，从 main 逐字搬来） |
 | `app/due.py` | 日期类判定（纯函数）：截止日期归一 `_clean_due_date`、状态判定 `_due_state`、记忆过期 `_memory_expired`、记忆召回排序 `recall_memories`（2026-10-11 对标 claude-mem Awareness：决策/坑/约定优先于事实，同类内时间新在前；AGENTS.md 的 12 条窗口与 AI 简报的 10 条窗口共用一套，避免晚写的背景事实把早记的坑挤出窗口） |
 | `app/journal.py` | 过程轨迹与验收标准的清洗与上限（纯函数，2026-10-07 从 main 拆出）：`append_journal`（溢出**折叠成摘要**的写入侧）/ `compress_journal` / `clean_journal` / `clean_acceptance` 与 `MAX_JOURNAL*`、`MAX_ACCEPTANCE*`、`JOURNAL_SNIPPET`。**这些上限常量的 monkeypatch 点在这里**（main 是转发别名，patch 别名改不到函数读的全局）；时钟由 main 的 `_append_journal` 包装注入，本模块不 import main |
@@ -77,7 +77,7 @@
 | `app/mcp_server.py` | **MCP 服务**（stdio，25 工具 + 资源 + 提示词；2026-10-25 从 `scripts/` 搬进包里，`pyproject.toml` 才指得到它）：代理可列项目/拉接手包(context)/读写任务与记忆/删任务删项目/生成交接物/导出全项目包/拍数据快照，交接内容与接手包可 `resources/read`、接手流程可 `prompts/get`。每个工具在 `TOOL_KIND` 里登记读写属性与标题（决定 `annotations`，也决定只读模式下是否出现在 `tools/list`），入参按各自 `inputSchema` 的 required/enum/type/additionalProperties 真的校验；`kanban_delete_project` 是唯一要求 `confirm=true` 的写操作，**恢复快照故意不做成工具** |
 | `scripts/mcp_server.py` | **上面那份的兼容壳**（2026-10-25）：十几个调用点写着这条路径，改它们换不来功能。用**透明别名**（`sys.modules[__name__] = 真模块`，不是 `import *`）。必须薄，两条钉子看着 |
 | `scripts/bench.py` | 读写性能基准（先量再改） |
-| `scripts/mutation_probe.py` | **变异探针**：往源码注入 154 处语义改动（临期窗口、Origin 反转、脱敏漏规则、journal 折叠、幂等键截断、待拍板过滤、记忆召回权重、条目尺寸、落盘黑名单 fail-open…），逐条跑相关用例；**改了还全绿 = 盲区，判失败**。覆盖率回答"这行跑过没有"，它回答"这行错了会不会红"。 **逐轮史**（哪一轮加了几条、为什么、每条 killer 是谁）已整段搬进 [docs/测试约定.md](docs/测试约定.md) 的「变异探针：逐轮史」一节 —— 内容搬走，不是删掉（**每一批加了哪几条、为什么**也在那一节）。**2026-10-24 起有启动预检**（`--preflight`，ci_local 两种模式都先跑）：old 命不中而 new 还在源码里 = **残渣**（报 `git checkout` 处置）；否则 = **表没同步**（哑火）。删除型变异 new 为空判不出残渣（空串 `in` 恒真，必须先排除）。**还原是「字节进、字节出」**（2026-10-25）：`read_bytes()` 进、`write_bytes()` 出，逐字节相等构造上成立；变异表里的 LF 文本由 `_native()` 适配文件自己的行尾 —— 为什么必须这样、两个方向各被什么咬过，见 [docs/测试约定.md](docs/测试约定.md)。钉子 `test_apply_and_run_restores_bytes_for_both_line_endings`。**第四批 4 条全静态**（见逐轮史）。**跑的时候挂 `running_lock()`**：第二份探针会**拒绝开跑**（退出码 3），陈锁自动清掉。id 一律全小写 snake_case。**2026-11-14 起默认并行沙箱**：每 worker 一份 ≈10MB 工作区副本，变异只发生在副本里、**真源码全程只读**，691s → ~90s；`--workers 0` 回原地串行，契约不变（详见档案 2026-11-14 节与 `test_mutation_probe.py` 沙箱三条）。 |
+| `scripts/mutation_probe.py` | **变异探针**：往源码注入 161 处语义改动（临期窗口、Origin 反转、脱敏漏规则、journal 折叠、幂等键截断、待拍板过滤、记忆召回权重、条目尺寸、落盘黑名单 fail-open…），逐条跑相关用例；**改了还全绿 = 盲区，判失败**。覆盖率回答"这行跑过没有"，它回答"这行错了会不会红"。 **逐轮史**（哪一轮加了几条、为什么、每条 killer 是谁）已整段搬进 [docs/测试约定.md](docs/测试约定.md) 的「变异探针：逐轮史」一节 —— 内容搬走，不是删掉（**每一批加了哪几条、为什么**也在那一节）。**2026-10-24 起有启动预检**（`--preflight`，ci_local 两种模式都先跑）：old 命不中而 new 还在源码里 = **残渣**（报 `git checkout` 处置）；否则 = **表没同步**（哑火）。删除型变异 new 为空判不出残渣（空串 `in` 恒真，必须先排除）。**还原是「字节进、字节出」**（2026-10-25）：`read_bytes()` 进、`write_bytes()` 出，逐字节相等构造上成立；变异表里的 LF 文本由 `_native()` 适配文件自己的行尾 —— 为什么必须这样、两个方向各被什么咬过，见 [docs/测试约定.md](docs/测试约定.md)。钉子 `test_apply_and_run_restores_bytes_for_both_line_endings`。**第四批 4 条全静态**（见逐轮史）。**2026-11-26 提速**：run_tests 显式 -o addopts= 清空继承的 --reruns（探针只问红不红，重跑把每条放大 ~3 倍），MCP/E2E killer 收窄到单用例，157 条 18m08s → 约 7m（-61%）。2026-11-26 再加两刀：E2E killer 单独限并发分段跑（`_execute_grouped`），非浏览器段的 pytest 超时收到 60s（挂起型变异 127s → 7s）。**跑的时候挂 `running_lock()`**：第二份探针会**拒绝开跑**（退出码 3），陈锁自动清掉。id 一律全小写 snake_case。**2026-11-14 起默认并行沙箱**：每 worker 一份 ≈10MB 工作区副本，变异只发生在副本里、**真源码全程只读**，691s → ~90s；`--workers 0` 回原地串行，契约不变（详见档案 2026-11-14 节与 `test_mutation_probe.py` 沙箱三条）。 |
 | `scripts/make_stamp.py` | **打包前**生成构建戳 `app/_build_stamp.py`（版本条显示的打包时间）；`build.bat` 与 CI 都会调，手动打包别忘了 |
 | `build.bat` | 建 venv、装依赖、生成构建戳、PyInstaller 打**两个**产物：`AI交接看板.exe`（GUI，`-w`，带 `web/`）与 `AI交接看板-MCP.exe`（**控制台子系统，故意不加 `-w`** —— MCP 走 stdio，而 `-w` 的 GUI 程序在 Windows 上拿不到标准流）。第二份是「只装了 exe 的用户没有 .venv，MCP 因此不可用」这个缺口的正解 |
 
@@ -525,7 +525,7 @@ GEMINI.md / .clinerules/project.md / CONVENTIONS.md / .windsurfrules
 
 ## 当前状态与下一步
 
-**状态：v1.12.0（以 `app/version.py` 为准）、可用。** 版本号是单一事实来源，改一处即贯通
+**状态：v1.12.1（以 `app/version.py` 为准）、可用。** 版本号是单一事实来源，改一处即贯通
 （界面版本条 / `/api/health` / MCP `serverInfo` / exe 的 PE 版本资源 / `tests/test_version.py`），
 且 `tests/test_docs.py` 会核对本文件与 README 写的是同一个数。
 

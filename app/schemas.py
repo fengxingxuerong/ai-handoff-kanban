@@ -14,7 +14,6 @@
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, field_validator
@@ -35,12 +34,21 @@ from .fields import (
     MAX_VIEW_NAME,
     MAX_VIEW_QUERY,
     _clean_milestones,
+    strip_not_blank,
 )
-from .journal import MAX_JOURNAL_TEXT, clean_acceptance
+from .journal import (
+    MAX_ACCEPTANCE_ITEMS,
+    MAX_ACCEPTANCE_TEXT,
+    MAX_JOURNAL_TEXT,
+    clean_acceptance,
+)
 from .taskgraph import clean_refs
 
 class ProjectIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
+    # 先 strip 再判 min_length：纯空白从前能落成无名卡片，导出/恢复时被静默丢弃
+    # （2026-10-28 用户视角 P2；实现在 fields.strip_not_blank）
+    _not_blank_name = field_validator("name", mode="before")(strip_not_blank)
     status: Literal["规划中", "进行中", "已暂停", "已完成"] = "规划中"
     # 英文别名（todo / in_progress …）先归一，Literal 再判规范值 ——
     # mode="before" 跑在 Literal 校验**之前**，否则别名到不了 Literal
@@ -75,6 +83,8 @@ class ProjectIn(BaseModel):
         return _clean_milestones(v or [])
 class TaskIn(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
+    # 与 ProjectIn.name 同一条规则（2026-10-28 用户视角 P2）
+    _not_blank_title = field_validator("title", mode="before")(strip_not_blank)
     desc: str = Field("", max_length=MAX_TASK_DESC)
     status: Literal["待办", "进行中", "待审查", "已完成", "阻塞"] = "待办"
     # 英文别名（todo / in_progress …）先归一，Literal 再判规范值 ——
@@ -103,18 +113,15 @@ class TaskIn(BaseModel):
     @field_validator("due_date", mode="before")
     @classmethod
     def _clean_due(cls, v):
+        # 2026-11-30 三批：这里不再静默吞掉认不出的日期。从前 "下周三" 在 schema
+        # 就被清洗成 ""，HTTP 回执照样 201，调用方以为设上了——MCP 会说破、HTTP 不会，
+        # 同一件事两种口径（2026-10-28 用户视角 P3）。现在原样透传（只 trim），
+        # 清洗挪到 main 的写入口：落盘用清洗值，回包带 warnings 说破丢了什么。
         if v is None:
             return ""
         if not isinstance(v, str):
             raise ValueError("due_date 必须是日期字符串")
-        v = v.strip()
-        if not v:
-            return ""
-        try:
-            datetime.strptime(v, "%Y-%m-%d")
-        except ValueError:
-            return ""
-        return v
+        return v.strip()
 
     @field_validator("milestone", mode="before")
     @classmethod
@@ -143,6 +150,26 @@ class TaskIn(BaseModel):
     @field_validator("acceptance", mode="before")
     @classmethod
     def _clean_acceptance(cls, v):
+        # 先按 clean_acceptance 的同一条规则过一遍**入参**：超限 422 说人话，
+        # 不静默截断（与自由文本上限 2026-11-03 定下的同一条原则 —— 截断会让
+        # 用户以为内容存上了；HTTP 与 MCP 走同一个 TaskIn，口径不再分叉）。
+        # clean_acceptance 本体保留：读路径（导入 / 老数据自愈 _sanitize）仍要限量限长。
+        if isinstance(v, str):
+            v = v.replace("\r", "").split("\n")
+        if isinstance(v, (list, tuple)):
+            seen = []
+            for i, item in enumerate(v):
+                s = (item if isinstance(item, str) else str(item)).strip()
+                if len(s) > MAX_ACCEPTANCE_TEXT:
+                    raise ValueError(
+                        f"验收标准第 {i + 1} 条超长：最多 {MAX_ACCEPTANCE_TEXT} 字，"
+                        f"当前 {len(s)} 字，请精简后再保存")
+                if s and s not in seen:
+                    seen.append(s)
+            if len(seen) > MAX_ACCEPTANCE_ITEMS:
+                raise ValueError(
+                    f"验收标准去重后仍有 {len(seen)} 条：最多 {MAX_ACCEPTANCE_ITEMS} 条，"
+                    "请合并或删减后再保存")
         return clean_acceptance(v)
 class AssignIn(BaseModel):
     """任务自动分配请求：把项目内『指定优先级、未完成、依赖已就绪』的任务批量指派给某智能体。
@@ -213,16 +240,11 @@ class MemoryIn(BaseModel):
     @field_validator("expires", mode="before")
     @classmethod
     def _clean_expires(cls, v):
+        # 2026-11-30 三批：与 TaskIn._clean_due 同理，不再静默吞——原样透传（只 trim），
+        # 清洗挪到 main.add_memory，回包带 warnings 说破"已按长期有效处理"。
         if not isinstance(v, str):
             raise ValueError("expires 必须是日期字符串")
-        v = v.strip()
-        if not v:
-            return ""
-        try:
-            datetime.strptime(v, "%Y-%m-%d")
-        except ValueError:
-            return ""
-        return v
+        return v.strip()
 class RestoreBody(BaseModel):
     source: str = "bak"
 class SummarizeBody(BaseModel):

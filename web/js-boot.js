@@ -99,8 +99,13 @@ async function openInbox() {
 
 async function downloadHandoffPage() {
   if (!currentPid) return;
+  // 默认脱敏导出（2026-10-28 用户视角 P10）：接手页是整套交接物里最容易被拖进
+  // 聊天窗口/邮件发出去的单文件，从前默认带明文凭据 —— 而旁边的「完整交接包」
+  // 有 🔒 开关、MCP 读工具默认 redact=true，三条路径三种默认值。开关与交接包
+  // 同款（#page-redact，默认开）；要明文就显式关掉，toast 会如实说。
+  const redact = (document.getElementById("page-redact") || {}).checked !== false;
   try {
-    const res = await fetch(`/api/export/page/${currentPid}`);
+    const res = await fetch(`/api/export/page/${currentPid}${redact ? "?redact=1" : "?redact=0"}`);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const html = await res.text();
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
@@ -112,7 +117,9 @@ async function downloadHandoffPage() {
     a.click();
     a.remove();
     URL.revokeObjectURL(a.href);
-    toast("接手页已下载 ✓ 双击即可打开（离线可用）");
+    toast(redact
+      ? "接手页已下载 ✓（已脱敏）双击即可打开（离线可用）"
+      : "接手页已下载 ✓（未脱敏，含明文，发出去前自查）双击即可打开");
   } catch (e) { toast("接手页生成失败：" + e.message); }
 }
 
@@ -153,7 +160,7 @@ function toggleMemoryForm() {
   if (!open) document.getElementById("memory-text").focus();
 }
 
-// 以前是连着两个 prompt()（先问内容再问类型）：全站唯一的非弹窗录入，
+// 以前是连着两个系统输入框（先问内容再问类型）：全站唯一的非弹窗录入，
 // 输入框不能编辑、类型打错一个字就静默归成"事实"。改成与过程日志同一种内联表单。
 async function saveMemory() {
   if (!currentPid) return;
@@ -167,13 +174,17 @@ async function saveMemory() {
       pid: currentPid, type, text, source: "手动", expires }) });
     input.value = "";
     document.getElementById("memory-expires").value = "";
-    toast(r.deduped ? "这条记忆已经有了 ✓" : (expires ? `记忆已记下 ✓ 有效期到 ${expires}` : "记忆已记下 ✓"));
+    // 回包带 warnings（expires 没认出来=实际长期有效）时必须替换那句"有效期到 X"——
+    // 用输入原文报成功是撒谎（2026-11-30 三批，与 due_date 同一类口径收口）
+    if (r.warnings && r.warnings.length) toast(r.warnings.join("\n"));
+    else toast(r.deduped ? "这条记忆已经有了 ✓" : (expires ? `记忆已记下 ✓ 有效期到 ${expires}` : "记忆已记下 ✓"));
     renderMemories(currentPid);
   } catch (e) { toast("添加失败：" + e.message); }
 }
 
 async function deleteMemory(mid) {
-  if (!mid || !confirm("删除这条记忆？")) return;
+  if (!mid) return;
+  if (!(await askConfirm({ title: "删除记忆", text: "删除这条记忆？交接包与 AGENTS.md 将不再召回它。", confirmText: "删除" }))) return;
   try {
     await api("/api/memories/" + mid, { method: "DELETE" });
     renderMemories(currentPid);

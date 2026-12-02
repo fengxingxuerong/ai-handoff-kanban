@@ -33,7 +33,7 @@ def test_repo_watch_detects_change_and_acks_with_audit(app_client, tmp_path):
     app_client.post(f"/api/projects/{pid}/tasks", {"title": "已完成任务", "status": "已完成"})
     app_client.post(f"/api/projects/{pid}/tasks", {"title": "待办任务", "status": "待办"})
 
-    status, first = app_client.get(f"/api/repo-watch?pid={pid}")
+    status, first = app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert status == 200, first
     assert first["changes"][0]["changed"] is False
 
@@ -43,7 +43,7 @@ def test_repo_watch_detects_change_and_acks_with_audit(app_client, tmp_path):
     _git(repo, "-c", "user.name=RepoTest", "-c", "user.email=repo@example.test",
          "commit", "-qm", "change app")
 
-    status, changed = app_client.get(f"/api/repo-watch?pid={pid}")
+    status, changed = app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert status == 200, changed
     ev = changed["changes"][0]
     assert ev["changed"] is True, ev
@@ -57,7 +57,7 @@ def test_repo_watch_detects_change_and_acks_with_audit(app_client, tmp_path):
     _, current = app_client.get(f"/api/projects/{pid}")
     assert current["progress"] == 50
 
-    status, after = app_client.get(f"/api/repo-watch?pid={pid}")
+    status, after = app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert status == 200
     assert after["changes"][0]["changed"] is False
 
@@ -81,9 +81,9 @@ def test_first_sight_with_dirty_files_alerts_once_then_settles(app_client, tmp_p
     assert status == 201, project
     pid = project["id"]
 
-    _, first = app_client.get(f"/api/repo-watch?pid={pid}")
+    _, first = app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert first["changes"][0]["changed"] is True, first
-    _, second = app_client.get(f"/api/repo-watch?pid={pid}")
+    _, second = app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert second["changes"][0]["changed"] is False, second
 
 
@@ -99,13 +99,13 @@ def test_scan_never_suggests_lowering_progress(app_client, tmp_path):
     app_client.post(f"/api/projects/{pid}/tasks", {"title": "已完成", "status": "已完成"})
     app_client.post(f"/api/projects/{pid}/tasks", {"title": "待办", "status": "待办"})
 
-    app_client.get(f"/api/repo-watch?pid={pid}")            # 建立基线
+    app_client.post(f"/api/repo-watch?pid={pid}", {})            # 建立基线
     (repo / "app.py").write_text("def main():\n    return 3\n", encoding="utf-8")
     _git(repo, "add", ".")
     _git(repo, "-c", "user.name=RepoTest", "-c", "user.email=repo@example.test",
          "commit", "-qm", "change app")
 
-    _, resp = app_client.get(f"/api/repo-watch?pid={pid}")
+    _, resp = app_client.post(f"/api/repo-watch?pid={pid}", {})
     ev = resp["changes"][0]
     assert ev["changed"] is True, ev
     assert ev["task_completion"] == 50, ev
@@ -160,7 +160,7 @@ def test_stale_done_reaches_both_exits_without_touching_status(app_client, tmp_p
     assert snap["stale_done"]["count"] == 1, snap["stale_done"]
     assert snap["stale_done"]["items"][0]["id"] == task["id"]
 
-    _, watch = app_client.get(f"/api/repo-watch?pid={pid}")
+    _, watch = app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert watch["changes"][0]["stale_done"]["count"] == 1
 
     _, cur = app_client.get(f"/api/projects/{pid}")
@@ -175,7 +175,7 @@ def test_scan_reports_unreadable_repo_without_raising(app_client, tmp_path):
     })
     assert status == 201, project
     pid = project["id"]
-    status, resp = app_client.get(f"/api/repo-watch?pid={pid}")
+    status, resp = app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert status == 200, resp
     ev = resp["changes"][0]
     assert ev["ok"] is False and ev["changed"] is False, ev
@@ -236,7 +236,7 @@ def test_overview_poll_uses_snapshot_cache_but_named_scan_stays_fresh(app_client
     assert after_first > 0, "第一次巡检必须真扫"
     app_client.get("/api/repo-watch")
     assert calls["n"] == after_first, "30s 内的第二次巡检应命中缓存，不再起 git 子进程"
-    app_client.get(f"/api/repo-watch?pid={pid}")
+    app_client.post(f"/api/repo-watch?pid={pid}", {})
     assert calls["n"] > after_first, "点名看某个项目必须绕过缓存"
 
 

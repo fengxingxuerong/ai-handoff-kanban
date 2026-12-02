@@ -1810,7 +1810,8 @@ def test_setting_a_repo_path_says_what_the_board_will_do_with_it(mcp):
 
 def test_add_task_acceptance_is_kept_and_reported(mcp):
     """对标 Backlog.md 的 DoD：代理建任务时应能写验收标准，交接包带着走。
-    超限被截断时 `_clean_notes` 必须说出来（清洗丢了东西要在回执里说话）。"""
+    超限整单拒绝（2026-11-30 起 HTTP 与 MCP 同一口径，不再截断着存），
+    拒绝文案是中文人话，不把 pydantic 英文长句摊给代理。"""
     pid = last_id(mcp.tool("kanban_create_project", {"name": "验收 MCP 项目"})[0])
     text, is_err = mcp.tool("kanban_add_task", {
         "project_id": pid, "title": "带验收的任务",
@@ -1819,9 +1820,12 @@ def test_add_task_acceptance_is_kept_and_reported(mcp):
     detail = mcp.tool("kanban_get_project", {"project_id": pid})[0]
     assert "全部用例通过" in detail, "验收标准要进代理读得到的项目详情"
 
-    many = [f"标准{i}" for i in range(15)]      # 12 条会被截到 10 条
-    text2, _ = mcp.tool("kanban_add_task", {"project_id": pid, "title": "超限的", "acceptance": many})
-    assert "没落上" in text2 and "验收标准" in text2, text2
+    many = [f"标准{i}" for i in range(15)]      # 去重后 15 条 > 10 条上限：整单拒绝
+    text2, is_err2 = mcp.tool("kanban_add_task", {"project_id": pid, "title": "超限的", "acceptance": many})
+    assert is_err2 and "验收标准" in text2 and "最多 10 条" in text2, text2
+    assert "must be" not in text2 and "validation error" not in text2, "不许漏英文原句"
+    detail2 = mcp.tool("kanban_get_project", {"project_id": pid})[0]
+    assert "超限的" not in detail2, "被拒的请求什么都不该落上（比截断着存诚实）"
 
     # 增量动词与 HTTP 侧同一套语义
     tid = last_id(mcp.tool("kanban_add_task", {"project_id": pid, "title": "增量验收",
@@ -1851,14 +1855,14 @@ def test_memory_add_with_expires_reports_the_window_and_garbage(mcp):
 
 
 def test_update_task_acceptance_add_over_cap_is_reported(mcp):
-    """增量动词的「没落上」与整批覆盖同权：acceptance_add 撞 10 条上限必须说破，
-    不能回执照样"已更新"（2026-10-06 审查发现的静默丢弃）。"""
+    """增量动词撞上限同样整单拒绝（2026-11-30 口径对齐）：acceptance_add 第 11 条
+    让整次更新 422，回执是人话 —— 比从前「说破截断」更早一步，调用方可改完重试。"""
     pid = last_id(mcp.tool("kanban_create_project", {"name": "验收增量上限项目"})[0])
     tid = last_id(mcp.tool("kanban_add_task", {
         "project_id": pid, "title": "满编任务",
         "acceptance": [f"标准{i}" for i in range(10)]})[0])
-    text, _ = mcp.tool("kanban_update_task", {"task_id": tid, "acceptance_add": ["第十一条"]})
-    assert "没落上" in text and "第十一条" in text, text
+    text, is_err = mcp.tool("kanban_update_task", {"task_id": tid, "acceptance_add": ["第十一条"]})
+    assert is_err and "验收标准" in text and "11 条" in text, text
 
     # 未超限的增量正常落上、已有项的重复不算丢失 —— 不许误报
     tid2 = last_id(mcp.tool("kanban_add_task", {

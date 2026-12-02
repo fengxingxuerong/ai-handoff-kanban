@@ -535,6 +535,7 @@ function renderDetail() {
     el.draggable = true;
     el.tabIndex = 0;
     el.dataset.keyact = "1";            // 键盘 Enter/空格 也能打开（见全局 keydown）
+    el.dataset.tid = t.id;               // 触屏长按拖拽靠它认任务（HTML5 路径走 dataTransfer）
     el.onclick = () => openTaskModal(t.id);
     el.ondragstart = (e) => {
       e.dataTransfer.setData("text/plain", t.id);
@@ -648,7 +649,9 @@ async function loadRepoWatch(pid) {
   const el = document.getElementById("repo-watch");
   if (!el) return;
   try {
-    const r = await api("/api/repo-watch?pid=" + encodeURIComponent(pid));
+    // 点名扫描会建立/刷新基线（有副作用），走 POST；总览巡检仍走 GET（js-overview.js）。
+    const r = await api("/api/repo-watch?pid=" + encodeURIComponent(pid),
+      { method: "POST", body: "{}" });
     const e = (r.changes || [])[0];
     _repoWatchEvent = e || null;
     if (!e || !e.changed) { el.hidden = true; el.innerHTML = ""; return; }

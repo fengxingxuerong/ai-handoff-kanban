@@ -16,7 +16,9 @@ import sys
 import threading
 import time
 import uuid
+from collections import deque
 from contextlib import contextmanager
+from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -644,7 +646,12 @@ async def _zh_validation_error(request: Request, exc: RequestValidationError):
         elif typ in ("int_parsing", "int_type", "greater_than_equal", "less_than_equal"):
             parts.append(f"「{field}」数值不合法")
         else:
-            parts.append(f"「{field}」{err.get('msg', '格式不正确')}")
+            msg = err.get("msg", "格式不正确")
+            # 自定义 validator 抛的 ValueError 会被 pydantic 包一层英文前缀
+            # （"Value error, 验收标准第 1 条超长…"），剥掉只留人话
+            if isinstance(msg, str) and msg.startswith("Value error, "):
+                msg = msg[len("Value error, "):]
+            parts.append(f"「{field}」{msg}")
     return JSONResponse({"detail": "；".join(parts) or "请求参数不合法", "errors": errors},
                         status_code=422)
 
@@ -929,6 +936,9 @@ def search_tasks(q: str = "", limit: int = 30):
     if not q:
         return {"results": [], "truncated": False, "limit": 30}
     limit = max(1, min(50, int(limit)))
+    # `#<任务号>` = 明确按 id 精确搜索（对标 Kanboard TaskSearchFilter 的 `#2`）。
+    # 任务号在界面/交接里是"一键复制"的，搜索框不认它，同一口径就断了一半。
+    id_query = q[1:].strip().lower() if q.startswith("#") else ""
     data = get_projects_data()
     ql = q.lower()
     out = []
@@ -936,24 +946,33 @@ def search_tasks(q: str = "", limit: int = 30):
         for t in (p.get("tasks") or []):
             if not isinstance(t, dict):
                 continue
-            hay = " ".join([
-                t.get("title", ""), t.get("desc", ""), t.get("agent", ""),
-                t.get("refs", "") if isinstance(t.get("refs"), str) else " ".join(t.get("refs", []) or []),
-            ]).lower()
-            if ql in hay:
-                out.append({
-                    "task_id": t.get("id"),
-                    "title": t.get("title", ""),
-                    "status": t.get("status", ""),
-                    "priority": t.get("priority", ""),
-                    "due_date": t.get("due_date", ""),
-                    "agent": t.get("agent", ""),
-                    "project_id": p.get("id"),
-                    "project_name": p.get("name", ""),
-                })
-                if len(out) >= limit:
-                    # 命中到上限就早退：这不代表"只有这么多"，所以把这件事明确说出来
-                    return {"results": out, "truncated": True, "limit": limit}
+            if id_query:
+                if (t.get("id") or "").lower() != id_query:
+                    continue
+            else:
+                hay = " ".join([
+                    t.get("title", ""), t.get("desc", ""), t.get("agent", ""),
+                    t.get("refs", "") if isinstance(t.get("refs"), str) else " ".join(t.get("refs", []) or []),
+                    # 过程记录（journal）也参与搜索：用户记得"在记录里写过 X"就该搜得到，
+                    # 否则写进去的过程轨迹等于进了黑洞（对标 Kanboard 评论也参与搜索）。
+                    " ".join(str(j.get("text", "")) if isinstance(j, dict) else str(j)
+                             for j in (t.get("journal") or [])),
+                ]).lower()
+                if ql not in hay:
+                    continue
+            out.append({
+                "task_id": t.get("id"),
+                "title": t.get("title", ""),
+                "status": t.get("status", ""),
+                "priority": t.get("priority", ""),
+                "due_date": t.get("due_date", ""),
+                "agent": t.get("agent", ""),
+                "project_id": p.get("id"),
+                "project_name": p.get("name", ""),
+            })
+            if len(out) >= limit:
+                # 命中到上限就早退：这不代表"只有这么多"，所以把这件事明确说出来
+                return {"results": out, "truncated": True, "limit": limit}
     return {"results": out, "truncated": False, "limit": limit}
 
 
@@ -1325,6 +1344,24 @@ def _expand_ops(model, current: dict, changes: dict) -> dict:
     return out
 
 
+def _fit_to_field(model, field: str, value):
+    """把存量旧值临时压到该字段的 max_length 以内，只为过 Pydantic 校验。
+
+    只用于「这次没被 changes 提到、却来自盘上旧数据」的字段：历史版本 / 导入可能留下
+    超出当前上限的值，而 PATCH 只该校验"这次要写的字段"，旧值不该把无关更新一起拦死
+    （对标 Vikunja `TestTaskLimits` 的 "update keeps an existing long title"）。
+    校验通过后调用方会把原值 setattr 回去 —— **不静默截断盘上数据**。
+    """
+    if not isinstance(value, str):
+        return value
+    fi = model.model_fields.get(field)
+    for meta in (getattr(fi, "metadata", None) or []):
+        cap = getattr(meta, "max_length", None)
+        if isinstance(cap, int) and len(value) > cap:
+            return value[:cap]
+    return value
+
+
 def _merge_into(model, current: dict, changes: dict):
     """把 `changes` 盖到「当前盘上的这一份」上，再交给 Pydantic 校验。
 
@@ -1338,10 +1375,36 @@ def _merge_into(model, current: dict, changes: dict):
     try:
         return model(**merged)
     except ValidationError as e:
+        # 存量旧值撞上新上限（历史/导入留下的超长标题等）：只对**没出现在 changes 里**
+        # 的字段做临时压缩，校验通过后再把盘上原值放回。用户这次真传了非法值 → 照旧 422。
+        from_current = {err["loc"][0] for err in e.errors()
+                        if err.get("loc") and err["loc"][0] not in changes}
+        if from_current:
+            patched = {k: (_fit_to_field(model, k, v) if k in from_current else v)
+                       for k, v in merged.items()}
+            try:
+                obj = model(**patched)
+            except ValidationError:
+                pass
+            else:
+                for k in from_current:
+                    setattr(obj, k, current.get(k))
+                return obj
         # PATCH 路由吃裸 dict（不经 Pydantic 的 422 管道），非法枚举/越界此前以 500 逃逸
         # （黑盒探索 2026-10-08）。约定 6：状态/优先级白名单违规必须 422，与 PUT/POST 同一门面；
         # MCP 的 kanban_update_project 走同一个 patch_project，一并受益。
-        raise HTTPException(422, f"字段校验失败：{e.errors()[0].get('msg', '非法值')}") from None
+        err0 = e.errors()[0]
+        msg0 = str(err0.get("msg", "非法值"))
+        if msg0.startswith("Value error, "):   # 与 _zh_validation_error 同一约定：只留人话
+            msg0 = msg0[len("Value error, "):]
+        # PATCH 不走 FastAPI 的 422 管道，常见英文长句在这里就地翻（同一句人话）
+        if err0.get("type") == "string_too_short":
+            msg0 = "不能为空"
+        elif err0.get("type") == "string_too_long":
+            cap = (err0.get("ctx") or {}).get("max_length")
+            now = f"，当前 {len(err0['input'])} 字" if isinstance(err0.get("input"), str) else ""
+            msg0 = f"超长：最多 {cap} 字{now}"
+        raise HTTPException(422, f"字段校验失败：{msg0}") from None
 
 
 def patch_project(pid: str, changes: dict) -> dict:
@@ -1461,6 +1524,41 @@ def bulk_delete_projects(body: BulkDeleteIn):
 
 # ---- 任务 CRUD ----
 
+def task_input_warnings(raw: dict, stored: dict) -> list[str]:
+    """任务入参里「传了但没落上」的说破（2026-11-30 三批，2026-10-28 用户视角 P3 收口）。
+
+    看板对入参做规范化（截止日期只认 YYYY-MM-DD；refs / depends_on 去重、限量、
+    去不存在项），规则本身是对的，问题是 HTTP 路径**丢得毫无声音**——MCP 侧
+    `_clean_notes` 早就会说破，同一件事两种口径。本函数给 HTTP 用：raw 是请求里
+    的原始值（schema 现在原样透传，清洗在写入口做），stored 是清洗后的落盘结果。
+    文案与 MCP 那几句同源（那边多管 blocked_reason 截断与 *_add 增量动词，故各自
+    实现；**两边的句子必须一起改**，各自的测试都钉着关键词）。
+    """
+    notes: list[str] = []
+    raw_due = raw.get("due_date")
+    if isinstance(raw_due, str) and raw_due.strip() and not (stored.get("due_date") or ""):
+        notes.append(f"截止日期「{raw_due.strip()[:40]}」没认出来，已留空（只接受 YYYY-MM-DD）")
+    for key, label, cap, norm in (
+            ("refs", "涉及代码位置", MAX_REFS, lambda s: s.strip().strip("`").strip()),
+            ("depends_on", "前置依赖", MAX_DEPS, lambda s: str(s).strip()),
+            ("acceptance", "验收标准", MAX_ACCEPTANCE_ITEMS, lambda s: s.strip())):
+        raw_list = raw.get(key)
+        if not isinstance(raw_list, (list, tuple)) or not raw_list:
+            continue
+        got = set(stored.get(key) or [])
+        lost: list[str] = []
+        for x in raw_list:
+            if not isinstance(x, str):
+                continue
+            n = norm(x)
+            if n and n not in got and n not in lost:
+                lost.append(n)
+        if lost:
+            notes.append(f"{label}有 {len(lost)} 条没落上（不存在/重复/自引用/超 {cap} 条或过长）："
+                         + "、".join(lost[:5]))
+    return notes
+
+
 @app.post("/api/projects/{pid}/tasks", status_code=201)
 def create_task(pid: str, body: TaskIn, client_ref: str = ""):
     now = now_str()
@@ -1469,7 +1567,10 @@ def create_task(pid: str, body: TaskIn, client_ref: str = ""):
         "id": uuid.uuid4().hex[:12],
         "title": body.title.strip(), "desc": body.desc,
         "status": body.status, "priority": body.priority,
-        "agent": body.agent.strip(), "due_date": body.due_date,
+        "agent": body.agent.strip(),
+        # 落盘前必须清洗（schema 从 2026-11-30 起只透传原始值，见 schemas._clean_due）：
+        # 认不出的日期在这里落成 ""，回包经 task_input_warnings 说破
+        "due_date": _clean_due_date(body.due_date),
         "milestone": body.milestone, "created_at": now, "updated_at": now,
         "journal": [],
         "refs": clean_refs(body.refs),
@@ -1512,7 +1613,9 @@ def create_task(pid: str, body: TaskIn, client_ref: str = ""):
         # 这是刚建出来的还是重试拿回来的那条。复制一份再打标记 ——
         # 直接改 `replay["task"]` 会把标记写进盘上的任务。
         return {**replay["task"], "client_ref_replayed": True}
-    return task
+    ws = task_input_warnings({"due_date": body.due_date, "depends_on": body.depends_on,
+                              "refs": body.refs, "acceptance": body.acceptance}, task)
+    return {**task, "warnings": ws} if ws else task
 
 
 def _apply_task(t: dict, p: dict, tid: str, body: TaskIn) -> None:
@@ -1532,7 +1635,9 @@ def _apply_task(t: dict, p: dict, tid: str, body: TaskIn) -> None:
     t.update({
         "title": body.title.strip(), "desc": body.desc,
         "status": body.status, "priority": body.priority,
-        "agent": body.agent.strip(), "due_date": body.due_date,
+        "agent": body.agent.strip(),
+        # 与 create_task 同理：清洗在写入口做（schema 只透传原始值），见 _clean_due 注释
+        "due_date": _clean_due_date(body.due_date),
         "milestone": body.milestone, "updated_at": now,
         "refs": clean_refs(body.refs),
         "acceptance": clean_acceptance(body.acceptance),
@@ -1619,10 +1724,14 @@ def patch_task_http(tid: str, body: dict):
     `status`，不该把智能体刚补进去的 `refs` / `depends_on` / `desc` 按旧快照写回去。
 
     返回体与 `PUT` 一致（就是那条任务），不在同一个资源上给两种形状。
+    传了但没落上的字段以 `warnings` 说破（只对本请求点名过的字段说话）。
     """
     if not body:
         raise HTTPException(400, "PATCH 至少要点名一个字段（整体覆盖请用 PUT）")
-    return patch_task(tid, body)
+    t = patch_task(tid, body)
+    ws = task_input_warnings({k: body[k] for k in ("due_date", "depends_on", "refs", "acceptance")
+                              if k in body}, t)
+    return {**t, "warnings": ws} if ws else t
 
 
 @app.put("/api/tasks/{tid}")
@@ -1633,7 +1742,9 @@ def update_task(tid: str, body: TaskIn):
     t = mutate_task(tid, apply)
     if t is None:
         raise HTTPException(404, "任务不存在")
-    return t
+    ws = task_input_warnings({"due_date": body.due_date, "depends_on": body.depends_on,
+                              "refs": body.refs, "acceptance": body.acceptance}, t)
+    return {**t, "warnings": ws} if ws else t
 
 
 # ---------------- journal / acceptance：清洗与上限 ----------------
@@ -1672,7 +1783,7 @@ def add_task_journal(tid: str, body: JournalIn):
 
 @app.delete("/api/tasks/{tid}")
 def delete_task(tid: str):
-    box = {"ok": False}
+    box = {"ok": False, "task": None, "pid": ""}
 
     def worker(data: dict):
         for p in data.get("projects", []):
@@ -1685,13 +1796,66 @@ def delete_task(tid: str):
                             other["depends_on"] = [d for d in other["depends_on"] if d != tid]
                     p["updated_at"] = now_str()
                     box["ok"] = True
+                    # 整条任务（含 journal）先深拷出来给撤销缓冲：mutate 里拿到的 t
+                    # 在锁释放后就不可信了，直接存引用等于存一份会被共享修改的活数据
+                    box["task"] = deepcopy(t)
+                    box["pid"] = p.get("id", "")
                     return True, True
         return False, False
 
     changed, _ = mutate(worker)
     if not changed:
         raise HTTPException(404, "任务不存在")
-    return {"ok": True}
+    if box["task"] is not None:
+        _deleted_task_buffer.append({"task": box["task"], "pid": box["pid"], "at": time.time()})
+    return {"ok": True, "undoable": True}
+
+
+# ---- 任务删除的撤销窗口（2026-11-30 体验轮二批）----
+# 误删最容易发生在"刚删完"那几秒，而删除连 journal 一起抹掉、确认弹窗只能防不能救。
+# 这里在进程内存里留一个**有界**缓冲（MAX_UNDO_BUFFER 条、UNDO_TTL_SECONDS 秒）：
+# 删除时暂存整条任务，窗口内可原样放回原项目。不落盘是有意的——真丢了走「数据恢复」
+# 快照那条可审计的路；进程重启即清空，所以撤销失败必须说破，不许假装成功。
+MAX_UNDO_BUFFER = 10
+UNDO_TTL_SECONDS = 60
+_deleted_task_buffer: deque = deque(maxlen=MAX_UNDO_BUFFER)
+
+
+@app.post("/api/tasks/{tid}/undo-delete", status_code=201)
+def undo_delete_task(tid: str):
+    """把刚删掉的任务原样放回原项目（撤销窗口内）。每种找不到都要说破、给可行动的出路。"""
+    entry = next((e for e in reversed(_deleted_task_buffer) if e["task"].get("id") == tid), None)
+    if entry is None:
+        raise HTTPException(404, "撤销不可用：缓冲里没有这条任务（可能窗口已过或服务重启过），可到「数据恢复」里找快照")
+    if time.time() - entry["at"] >= UNDO_TTL_SECONDS:
+        _deleted_task_buffer.remove(entry)
+        raise HTTPException(410, f"撤销窗口已过（{UNDO_TTL_SECONDS} 秒内有效），可到「数据恢复」里找快照")
+
+    task = entry["task"]
+    pid = entry["pid"]
+    box = {"state": "missing"}
+
+    def worker(data: dict):
+        for p in data.get("projects", []):
+            if p.get("id") != pid:
+                continue
+            if any(t.get("id") == tid for t in p.get("tasks", [])):
+                box["state"] = "already"     # 极少见：同 id 已在（幂等，按成功处理）
+                return True, False
+            p.setdefault("tasks", []).append(task)
+            p["updated_at"] = now_str()
+            box["state"] = "restored"
+            return True, True
+        return False, False
+
+    changed, _ = mutate(worker)
+    if not changed:
+        _deleted_task_buffer.remove(entry)
+        raise HTTPException(404, "撤销不可用：原项目已被删除，可到「数据恢复」里按快照回滚整个项目")
+    _deleted_task_buffer.remove(entry)
+    return {"ok": True, "project_id": pid, "title": task.get("title", ""),
+            "already": box["state"] == "already",
+            "journal_restored": bool(task.get("journal"))}
 
 
 # ---- 交接摘要导出 ----
@@ -2676,8 +2840,13 @@ def add_memory(body: MemoryIn):
         "text": body.text.strip(),
         "source": body.source, "time": now_str(),
     }
-    if body.expires:
-        entry["expires"] = body.expires
+    # schema 从 2026-11-30 起对 expires 只透传（见 MemoryIn._clean_expires）；清洗在这里做。
+    # 用与 _memory_expired 同一把尺子（只认 YYYY-MM-DD）——认不出 = 长期有效，回包必须说破，
+    # 否则调用方以为设了保质期（与 due_date="下周三" 同一类"丢得毫无声音"，10-28 P3）。
+    raw_exp = (body.expires or "").strip()
+    exp = _clean_due_date(raw_exp)
+    if exp:
+        entry["expires"] = exp
 
     def worker(items: list[dict]):
         # 去重：同项目 + 同类型 + 同文本不重复入（对齐 AKB 的"同一件事记两遍是噪音"）。
@@ -2692,6 +2861,9 @@ def add_memory(body: MemoryIn):
         return True, {"ok": True, "memory": entry}
 
     _, result = _mutate_memories(worker)
+    # 去重命中的那条没动盘，别拿本次的 expires 说事；只有真写入才需要为丢弃道歉
+    if raw_exp and not exp and not result.get("deduped"):
+        result["warnings"] = [f"expires「{raw_exp[:40]}」没认出来，已按长期有效处理（只接受 YYYY-MM-DD）"]
     return result
 
 
@@ -3078,8 +3250,14 @@ def project_git(pid: str, limit: int = 10):
 
 
 @app.get("/api/repo-watch")
+@app.post("/api/repo-watch")
 def repo_watch_events(pid: str = ""):
-    """仓库变化雷达：按需扫描，返回 changed + 建议进度；不写项目 progress。"""
+    """仓库变化雷达：按需扫描，返回 changed + 建议进度；不写项目 progress。
+
+    不带 pid = 总览巡检（吃 60s 快照缓存），GET 轮询；带 pid = 点名扫描（绕过缓存要现值），
+    POST —— 它会建立/刷新基线，是有副作用的检查，因此详情页走 POST（2026-11-26 收口）。
+    两种方法与同一份逻辑，避免两套实现漂移；GET 带 pid 仍兼容旧调用方。
+    """
     data = get_projects_data()
     projects = data.get("projects") or []
     if pid:

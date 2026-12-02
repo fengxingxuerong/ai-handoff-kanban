@@ -1492,3 +1492,188 @@ def test_validation_errors_speak_chinese_with_numbers(server):
     status, err = server.post(f"/api/projects/{proj['id']}/tasks",
                               {"title": "坏状态", "status": "wtf"})
     assert status == 422 and "取值不合法" in str(err), err
+
+
+def test_blank_names_are_rejected_not_stored(app_client):
+    """纯空白的名称/标题不能落成无名卡片（2026-10-28 用户视角 P2）。
+
+    min_length 在 strip **之前**校验，"   " 从前能 201 落盘成 name:"" ——
+    而导入/恢复把无名条目判成「缺名称」跳过：同一份数据两种口径，导出再导入
+    就凭空消失。先 strip 再判 min_length，三条路径说同一句话。
+    """
+    st, body = app_client.post("/api/projects", {"name": "   "})
+    assert st == 422, body
+    _, p = app_client.create_project(" 正常项目 ")
+    assert p["name"] == "正常项目", "首尾空白要清掉，中间内容不动"
+    pid = p["id"]
+    st, body = app_client.post(f"/api/projects/{pid}/tasks", {"title": "   "})
+    assert st == 422, body
+    st, body = app_client.post(f"/api/projects/{pid}/tasks", {"title": "  写好任务  "})
+    assert st == 201 and body["title"] == "写好任务"
+    # PUT 与 PATCH 两条更新路同样挡空白（PATCH 吃裸 dict，走 _merge_into 同一扇门）
+    st, body = app_client.put(f"/api/projects/{pid}", {"name": "   ", "status": "进行中"})
+    assert st == 422, body
+    st, body = app_client.patch(f"/api/projects/{pid}", {"name": "   "})
+    assert st == 422 and "不能为空" in str(body), body
+    st, body = app_client.patch(f"/api/projects/{pid}", {"name": "  改个名  "})
+    assert st == 200 and body["name"] == "改个名", body
+
+
+# ---------------- 任务删除的撤销窗口（2026-11-30 体验轮二批） ----------------
+
+def _mk_undo_target(server, title="撤销靶任务"):
+    st, proj = server.create_project("撤销靶项目")
+    assert st == 201, proj
+    st, task = server.post(f"/api/projects/{proj['id']}/tasks",
+                           {"title": title, "priority": "高", "acceptance": ["全部用例通过"]})
+    assert st == 201, task
+    st, _ = server.post(f"/api/tasks/{task['id']}/journal", {"text": "踩过一个坑：Windows 路径别拼 shell"})
+    assert st == 201
+    return proj["id"], task["id"]
+
+
+def test_delete_task_is_undoable_and_keeps_the_journal(server):
+    """删除后窗口内可原样放回：journal / acceptance / 状态都得跟着回来——
+
+    少一样，「撤销」就是假恢复：用户以为没丢的其实丢了，而且界面毫无痕迹。
+    撤销还是**消费性的**（同一条不能恢复两次），缓冲条目用完即走。
+    """
+    pid, tid = _mk_undo_target(server)
+    st, _ = server.delete(f"/api/tasks/{tid}")
+    assert st == 200
+    _, detail = server.get(f"/api/projects/{pid}")
+    assert not [t for t in detail["tasks"] if t["id"] == tid], "删除没生效"
+
+    st, r = server.post(f"/api/tasks/{tid}/undo-delete")
+    assert st == 201, r
+    assert r["ok"] is True and r["title"] == "撤销靶任务" and r["project_id"] == pid, r
+    assert r["journal_restored"] is True, r
+
+    _, detail = server.get(f"/api/projects/{pid}")
+    back = [t for t in detail["tasks"] if t["id"] == tid]
+    assert back, "撤销后任务没回看板"
+    t = back[0]
+    assert t["status"] == "待办" and t["priority"] == "高", t
+    assert t["acceptance"] == ["全部用例通过"], "验收标准没跟着回来"
+    assert t.get("journal") and "Windows 路径" in json.dumps(t["journal"], ensure_ascii=False), \
+        "过程记录没跟着回来——撤销成了假恢复"
+
+    # 消费性：恢复一次后缓冲即清，再撤要如实说破
+    st, err = server.post(f"/api/tasks/{tid}/undo-delete")
+    assert st == 404 and "缓冲里没有" in json.dumps(err, ensure_ascii=False), (st, err)
+
+
+def test_undo_window_expires_honestly(server, monkeypatch):
+    """过期撤销必须拒掉并给出路（410 + 指向数据恢复），不许假装成功也不许 500。"""
+    monkeypatch.setattr("app.main.UNDO_TTL_SECONDS", 0)   # age >= 0 恒真 → 必然过期，不依赖墙钟
+    pid, tid = _mk_undo_target(server, "过期靶任务")
+    st, _ = server.delete(f"/api/tasks/{tid}")
+    assert st == 200
+    st, err = server.post(f"/api/tasks/{tid}/undo-delete")
+    assert st == 410 and "撤销窗口已过" in json.dumps(err, ensure_ascii=False), (st, err)
+    assert "数据恢复" in json.dumps(err, ensure_ascii=False), err
+
+
+def test_undo_after_project_gone_is_honest(server):
+    """原项目都没了，把任务放回去就是撒谎：404 + 指向按快照回滚的出路。"""
+    pid, tid = _mk_undo_target(server, "皮之不存的任务")
+    st, _ = server.delete(f"/api/tasks/{tid}")
+    assert st == 200
+    st, _ = server.delete(f"/api/projects/{pid}")
+    assert st == 200
+    st, err = server.post(f"/api/tasks/{tid}/undo-delete")
+    assert st == 404 and "原项目已被删除" in json.dumps(err, ensure_ascii=False), (st, err)
+
+
+def test_undo_buffer_is_bounded(server):
+    """缓冲必须有上限（MAX_UNDO_BUFFER）：无界的"最近删除"就是让进程内存悄悄变胖。
+
+    删 11 条只留最近 10 条 —— **最早删的那条**撤销必须如实说不可用，
+    最近删的那条照常可撤销。
+    """
+    st, proj = server.create_project("缓冲上限项目")
+    assert st == 201, proj
+    tids = []
+    for i in range(11):
+        st, t = server.post(f"/api/projects/{proj['id']}/tasks", {"title": f"批量靶 {i}"})
+        assert st == 201, t
+        tids.append(t["id"])
+    for tid in tids:
+        assert server.delete(f"/api/tasks/{tid}")[0] == 200
+
+    st, err = server.post(f"/api/tasks/{tids[0]}/undo-delete")     # 最早删的：被挤出缓冲
+    assert st == 404 and "缓冲里没有" in json.dumps(err, ensure_ascii=False), (st, err)
+    st, r = server.post(f"/api/tasks/{tids[-1]}/undo-delete")      # 最近删的：还在
+    assert st == 201 and r["ok"] is True, (st, r)
+
+
+# ---------------- HTTP 回包 warnings（2026-11-30 三批，2026-10-28 P3 收口） ----------------
+
+def test_create_task_warns_on_unrecognizable_due_date(server):
+    """due_date 认不出 → 201 + warnings 说破 + 落盘为空。
+
+    MCP 侧早就会说话（_clean_notes），HTTP 从前哑着——同一件事两种口径。
+    合法值不带 warnings 键：**缺键 = 无警告**（与数据层"缺键=不动现状"同一传统）。
+    """
+    _, p = server.create_project("警告靶项目")
+    st, t = server.post(f"/api/projects/{p['id']}/tasks", {"title": "周三见", "due_date": "下周三"})
+    assert st == 201, t
+    assert "warnings" in t, "没说破——调用方以为日期设上了"
+    assert "没认出来" in t["warnings"][0] and "YYYY-MM-DD" in t["warnings"][0], t
+    _, detail = server.get(f"/api/projects/{p['id']}")
+    got = [x for x in detail["tasks"] if x["id"] == t["id"]][0]
+    assert got["due_date"] == "", "落盘必须是空（警告说的才是真话）"
+
+    st, t2 = server.post(f"/api/projects/{p['id']}/tasks", {"title": "周五见", "due_date": "2026-12-04"})
+    assert st == 201 and "warnings" not in t2 and t2["due_date"] == "2026-12-04", t2
+
+
+def test_create_task_warns_on_dropped_dependencies(server):
+    """depends_on 里落不上的 id（不存在）要说破，且点名列出；落上的不误报。"""
+    _, p = server.create_project("依赖警告项目")
+    _, a = server.post(f"/api/projects/{p['id']}/tasks", {"title": "真前置"})
+    st, b = server.post(f"/api/projects/{p['id']}/tasks",
+                        {"title": "带幽灵前置", "depends_on": [a["id"], "ghost123"]})
+    assert st == 201, b
+    assert "warnings" in b, b
+    assert "前置依赖" in b["warnings"][0] and "1 条没落上" in b["warnings"][0], b
+    assert "ghost123" in b["warnings"][0], "要点名丢了哪一条"
+    _, detail = server.get(f"/api/projects/{p['id']}")
+    got = [x for x in detail["tasks"] if x["id"] == b["id"]][0]
+    assert got["depends_on"] == [a["id"]], "真前置必须落上"
+
+
+def test_patch_and_put_task_also_warn(server):
+    """两条更新路（PATCH 裸 dict / PUT 全量）都要带同一套说破——
+    拖卡片改状态这类 PATCH 不许凭空多出 warnings（只对本请求点名过的字段说话）。"""
+    _, p = server.create_project("更新警告项目")
+    _, t = server.post(f"/api/projects/{p['id']}/tasks", {"title": "更新靶"})
+
+    st, r = server.patch(f"/api/tasks/{t['id']}", {"due_date": "下周五"})
+    assert st == 200 and "warnings" in r and "没认出来" in r["warnings"][0], (st, r)
+
+    st, r2 = server.patch(f"/api/tasks/{t['id']}", {"status": "进行中"})
+    assert st == 200 and "warnings" not in r2, (st, r2)
+
+    st, r3 = server.put(f"/api/tasks/{t['id']}",
+                        {"title": "更新靶", "status": "待办", "due_date": "周六见"})
+    assert st == 200 and "warnings" in r3 and "没认出来" in r3["warnings"][0], (st, r3)
+
+
+def test_add_memory_warns_on_unrecognizable_expires(server):
+    """expires 认不出 = 实际长期有效：201 + warnings 说破；合法日期不带键；
+    去重命中时不拿本次的 expires 说事（盘上那条没动）。"""
+    st, r = server.post("/api/memories", {"type": "决策", "text": "记一条带坏时效的",
+                                          "expires": "下个月"})
+    assert st == 201 and "warnings" in r, r
+    assert "长期有效" in r["warnings"][0] and "YYYY-MM-DD" in r["warnings"][0], r
+    assert "expires" not in r["memory"], "认不出的日期不留脏值"
+
+    st, r2 = server.post("/api/memories", {"type": "决策", "text": "记一条带坏时效的",
+                                           "expires": "下个月"})
+    assert st == 201 and r2.get("deduped") is True, r2
+    assert "warnings" not in r2, "去重命中没写盘，不该拿本次 expires 说事"
+
+    st, r3 = server.post("/api/memories", {"type": "决策", "text": "记一条好时效的",
+                                           "expires": "2026-12-31"})
+    assert st == 201 and "warnings" not in r3 and r3["memory"]["expires"] == "2026-12-31", r3

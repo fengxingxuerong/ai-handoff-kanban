@@ -40,6 +40,8 @@ import traceback
 from pathlib import Path
 from urllib.parse import quote
 
+from pydantic import ValidationError
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
@@ -1014,7 +1016,7 @@ TOOLS: list[dict] = [
                                "description": "前置任务 id（同一项目内），用于排「先做哪个」"},
                 "acceptance": {"type": "array", "items": {"type": "string"},
                                "description": "验收标准（怎么算完成），如 [\"全部用例绿\", \"README 补用法\"]；"
-                                              "最多 10 条、单条 120 字，超出部分会被丢弃并在回执说明"},
+                                              "最多 10 条、单条 120 字，超限会被整单拒绝（HTTP 422），先精简再提交"},
                 "due_date": {"type": "string",
                              "description": "截止日期 YYYY-MM-DD，留空表示未设置"},
                 "blocked_reason": {"type": "string", "maxLength": kanban.MAX_BLOCKED_REASON,
@@ -1066,7 +1068,7 @@ TOOLS: list[dict] = [
     },
     {
         "name": "kanban_delete_task",
-        "description": "删除一个任务（不可恢复）。只传 task_id，任务 id 可从项目详情里拿到。",
+        "description": "删除一个任务。删除后 60 秒内可在界面 toast 里点「撤销」恢复（MCP 不提供撤销；更久靠界面「数据恢复」快照）。",
         "inputSchema": {
             "type": "object",
             "properties": {"task_id": {"type": "string"}},
@@ -1699,7 +1701,16 @@ def handle(msg: dict) -> dict | None:
             return _ok(mid, _tool_content(handler(args), args))
         except Exception as e:
             log(f"工具 {name} 执行失败：{traceback.format_exc()}")
-            detail = getattr(e, "detail", None) or str(e) or type(e).__name__
+            detail = getattr(e, "detail", None)
+            if detail is None and isinstance(e, ValidationError):
+                # HTTP 侧 422 说人话的同一批规则（TaskIn/ProjectIn 的边界校验，
+                # 2026-11-30 起含验收标准超限拒绝）在 MCP 回执里也要是人话 ——
+                # 不能把 pydantic 英文长句摊给代理（2026-10-28 用户视角 P6 同型）。
+                msg = str(e.errors()[0].get("msg", ""))
+                if msg.startswith("Value error, "):
+                    msg = msg[len("Value error, "):]
+                detail = f"参数校验失败：{msg}"
+            detail = detail or str(e) or type(e).__name__
             return _ok(mid, _tool_content(f"执行失败：{detail}", args, is_error=True))
 
     if method == "resources/list":

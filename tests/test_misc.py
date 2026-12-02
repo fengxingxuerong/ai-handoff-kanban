@@ -93,6 +93,27 @@ def test_sample_data_is_fresh_and_says_the_truth(app_client):
     assert any(t.get("depends_on") for t in sample_a["tasks"]), "示例应当展示依赖关系"
 
 
+def test_sample_c_and_d_progress_matches_tasks(app_client):
+    """示例 C/D 的进度必须由完成任务撑着（2026-10-28 用户视角 P4）。
+
+    「0 个任务却标 50%/100%」是新用户第一眼就会怀疑数据算错的形状 ——
+    上一轮只修了进行中项目，C（已暂停 50%）与 D（已完成 100%）漏了。
+    就绪度是「能不能交接」，与完成度本来就不同步，进度再自相矛盾就更像 bug。
+    """
+    _, detail_c = app_client.get("/api/projects/sample-c")
+    tasks_c = detail_c["tasks"]
+    done_c = [t for t in tasks_c if t["status"] == "已完成"]
+    assert tasks_c and len(done_c) * 100 // len(tasks_c) == detail_c["progress"], \
+        f"示例 C 进度 {detail_c['progress']}% 与完成数 {len(done_c)}/{len(tasks_c)} 矛盾"
+    _, detail_d = app_client.get("/api/projects/sample-d")
+    tasks_d = detail_d["tasks"]
+    assert tasks_d and all(t["status"] == "已完成" for t in tasks_d), \
+        "已完成项目的示例必须真干过活"
+    assert detail_d["progress"] == 100
+    for t in tasks_d + done_c:
+        assert t.get("done_at"), "已完成任务要带完成时刻（约定 30：字段随状态存在）"
+
+
 def test_legacy_junk_is_sanitized_on_load(app_client):
     """老数据里的非法状态/优先级/进度不能流到前端（会被拼进 class 与文本）"""
     app_client.data_dir.mkdir(parents=True, exist_ok=True)
