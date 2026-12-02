@@ -1,0 +1,57 @@
+{
+  "project_id": "024bd63a67f7",
+  "repo_path": "C:\\Users\\ADMIN~1\\AppData\\Local\\Temp\\handoff_target_c6a9682f",
+  "tasks": {
+    "t1": "0652a995ef8a",
+    "t2": "21e2760f6641",
+    "t3": "5e7da7dc168e"
+  },
+  "artifacts": {
+    "agent-files.json": "C:\\Users\\Admin（无密码）\\.openclaw-autoclaw\\agents\\auto-designer\\workspace\\.cluster\\handoff-drill\\artifacts\\agent-files.json",
+    "AGENTS.generated.md": "C:\\Users\\Admin（无密码）\\.openclaw-autoclaw\\agents\\auto-designer\\workspace\\.cluster\\handoff-drill\\artifacts\\AGENTS.generated.md",
+    "context.json": "C:\\Users\\Admin（无密码）\\.openclaw-autoclaw\\agents\\auto-designer\\workspace\\.cluster\\handoff-drill\\artifacts\\context.json",
+    "git.json": "C:\\Users\\Admin（无密码）\\.openclaw-autoclaw\\agents\\auto-designer\\workspace\\.cluster\\handoff-drill\\artifacts\\git.json",
+    "handoff.html": "C:\\Users\\Admin（无密码）\\.openclaw-autoclaw\\agents\\auto-designer\\workspace\\.cluster\\handoff-drill\\artifacts\\handoff.html",
+    "handoff.md": "C:\\Users\\Admin（无密码）\\.openclaw-autoclaw\\agents\\auto-designer\\workspace\\.cluster\\handoff-drill\\artifacts\\handoff.md"
+  },
+  "repo_files": [
+    ".claude/skills/ai-kanban/SKILL.md",
+    ".clinerules/project.md",
+    ".cursor/rules/project.mdc",
+    ".github/copilot-instructions.md",
+    ".windsurfrules",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONVENTIONS.md",
+    "GEMINI.md",
+    "README.md",
+    "src/orders.py",
+    "tests/test_orders.py"
+  ],
+  "ground_truth": {
+    "project_name": "订单导出流式化",
+    "goal": "把 export_orders 改成分块流式写入，避免 10 万行 OOM，同时保持返回结构不变",
+    "progress": 45,
+    "next_action": "审查流式导出草稿，补并发导出测试，再更新 README",
+    "current_task": "实现 export_orders 分块流式写入（待审查）",
+    "blocked_task": "补并发导出测试（依赖流式实现）",
+    "acceptance": [
+      "10 万行不 OOM",
+      "契约测试通过",
+      "并发导出不互相覆盖",
+      "README 有分块/内存/重试说明"
+    ],
+    "constraints": [
+      "导出 API 返回 rows/total 不变",
+      "8192 行/块",
+      "Windows 用 pathlib",
+      "内存峰值 < 50MB"
+    ],
+    "refs": [
+      "src/orders.py:export_orders",
+      "tests/test_orders.py",
+      "README.md"
+    ],
+    "dirty_file": "src/orders.py（Agent A 未提交的流式草稿）"
+  }
+}

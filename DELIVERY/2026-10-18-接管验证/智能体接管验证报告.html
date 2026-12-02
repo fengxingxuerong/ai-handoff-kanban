@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 交接看板 · 智能体接管验证</title><style>:root{--paper:#f6f4ef;--ink:#171614;--ink2:#2b2925;--muted:#726c62;--faint:#9a9387;--line:#d8d1c5;--line2:#bdb4a5;--accent:#b8402c;--serif:"Songti SC","STSong","SimSun",serif;--sans:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;--mono:Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15.5px;line-height:1.8}
+.wrap{max-width:1120px;min-width:0;margin:0 auto;padding:64px 54px 110px}
+.kicker{font:10px var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--muted);display:flex;gap:14px;align-items:center}.kicker:before{content:"";width:34px;height:1px;background:var(--accent)}
+h1{font-family:var(--serif);font-size:clamp(44px,6vw,76px);font-weight:500;line-height:1.03;letter-spacing:-.04em;margin:28px 0 18px;max-width:780px}
+h2{font-family:var(--serif);font-size:34px;font-weight:500;line-height:1.2;margin:0 0 12px}h3{font-size:17px;margin:26px 0 8px}
+p{max-width:800px;margin:0 0 16px;color:var(--ink2)}.lead{font-family:var(--serif);font-size:21px;line-height:1.7;max-width:780px}.small{font-size:12.5px;line-height:1.75;color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:18px 0;margin:28px 0 38px}.metric b{display:block;font-family:var(--serif);font-size:44px;line-height:1;color:var(--accent);font-weight:500;letter-spacing:-.04em}.metric span{font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+section{padding-top:46px;margin-top:46px;border-top:1px solid var(--line)}.sec{display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:baseline;margin-bottom:20px}.num{font:10px var(--mono);color:var(--accent);letter-spacing:.1em}
+table{width:100%;border-collapse:collapse;margin:16px 0 26px;font-size:12.5px;line-height:1.55}th{font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;border-bottom:1px solid var(--line2);padding:0 9px 7px 0;font-weight:500}td{border-bottom:1px solid var(--line);padding:8px 9px 8px 0;vertical-align:top}.mono{font-family:var(--mono);font-size:10.5px}
+.pill{display:inline-block;font:9px var(--mono);padding:1px 5px;border:1px solid var(--line2);white-space:nowrap}.pill.ok{color:var(--ink)}.pill.warn{color:var(--accent);border-color:var(--accent)}
+.callout{border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:20px 0;margin:26px 0;font-family:var(--serif);font-size:19px;line-height:1.65;max-width:840px}.callout strong{font-weight:500;color:var(--accent)}
+.note{border-top:1px solid var(--line2);padding-top:11px;font-size:12px;line-height:1.8;color:var(--muted)}.note b{display:block;font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+pre{max-width:100%;font:10.5px/1.8 var(--mono);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:13px 0;overflow-x:auto;white-space:pre;margin:16px 0 24px}
+.foot{margin-top:70px;border-top:1px solid var(--line2);padding-top:16px;font:9.5px/1.8 var(--mono);color:var(--faint)}
+@media(max-width:760px){.wrap{padding:36px 22px 70px}.metrics{grid-template-columns:1fr 1fr}.sec{grid-template-columns:1fr;gap:4px}h1{font-size:46px}table{display:block;overflow-x:auto;white-space:normal;max-width:100%}td,th{white-space:normal}}code{overflow-wrap:anywhere}</style></head><body><main class="wrap">
+<div class="kicker">智能体接管演练 · 双模型盲测 · 2026-10-18</div>
+<h1>换一个智能体，<br>不用再讲一遍。</h1>
+<p class="lead">用真实模型做 A→B 接管：A 推进任务并写入看板，B 只拿到交接材料，不允许追问。验证目标、进度、下一步、约束、验收标准是否够用。</p>
+<div class="metrics"><div class="metric"><b>2</b><span>接管模型</span></div><div class="metric"><b>8</b><span>盲测次数</span></div><div class="metric"><b>0</b><span>追问次数</span></div><div class="metric"><b>7/7</b><span>context 覆盖</span></div></div>
+
+<section><div class="sec"><div class="num">01</div><div><h2>结论</h2></div></div>
+<p><strong>接管链路通过。</strong>两个不同模型在只读交接材料时，都没有要求“重新说明任务/进度”；都能说出项目目标、45% 进度、下一步三个动作、关键约束和需要先读的文件。结构化 <code>context.json</code> 在两个模型上都是 <strong>7/7</strong>。</p>
+<div class="callout">发现并修复了一个真实缺口：<strong>AGENTS.md 原先没有验收标准</strong>，AMD 模型直接写“验收标准：材料未提供”。已在 <code>app/agentsmd.py</code> 补 <code>Definition of Done</code> 和任务字段；v2 复测两个模型都到 <strong>7/7</strong>。</div>
+<p>推荐接管优先级：<strong>MCP/HTTP context → handoff.md → AGENTS.md</strong>。context 最完整；handoff 适合人读；AGENTS.md 适合代码代理自动读取，但必须保持验收标准。</p>
+</section>
+
+<section><div class="sec"><div class="num">02</div><div><h2>场景</h2></div></div>
+<p>临时目标仓库是一个订单导出服务：当前实现一次性读入内存，10 万行 OOM。A 智能体完成流式草稿并进入待审查，同时写入三条项目记忆和未提交改动。B 智能体只拿到交接材料，没有任何前序对话。</p>
+<table><thead><tr><th>事实</th><th>值</th></tr></thead><tbody>
+<tr><td>项目</td><td>订单导出流式化</td></tr>
+<tr><td>进度</td><td>45%</td></tr>
+<tr><td>当前任务</td><td>实现 export_orders 分块流式写入（待审查）</td></tr>
+<tr><td>下一步</td><td>审查草稿 → 补并发测试 → 更新 README</td></tr>
+<tr><td>约束</td><td>rows/total 不变；8192 行/块；pathlib；内存峰值 &lt; 50MB</td></tr>
+<tr><td>验收</td><td>10 万行不 OOM；契约测试通过；并发导出不互相覆盖；README 有说明</td></tr>
+</tbody></table>
+<p class="small">目标仓库：<code>C:\Users\ADMIN~1\AppData\Local\Temp\handoff_target_c6a9682f</code>；9 个智能体入口文件已写入（AGENTS / CLAUDE / Cursor / Copilot / Gemini / Cline / Aider / Windsurf / Skills）。</p>
+</section>
+
+<section><div class="sec"><div class="num">03</div><div><h2>双模型盲测</h2></div></div>
+<p>每个模型只读一种材料，回答 6 个固定问题；如果材料缺失，只允许写“材料未提供”，不允许反问。评分为 7 个事实维度的语义覆盖：目标、进度、下一步、状态、约束、验收、文件。</p>
+<table><thead><tr><th>模型</th><th>材料</th><th>覆盖</th><th>缺失</th><th>追问</th></tr></thead><tbody><tr><td>SenseNova</td><td class='mono'>handoff.md</td><td><span class='pill warn'>6/7</span></td><td>refs</td><td>0</td></tr>
+<tr><td>SenseNova</td><td class='mono'>AGENTS.md</td><td><span class='pill warn'>6/7</span></td><td>acceptance</td><td>0</td></tr>
+<tr><td>SenseNova</td><td class='mono'>context.json</td><td><span class='pill ok'>7/7</span></td><td>—</td><td>0</td></tr>
+<tr><td>SenseNova</td><td class='mono'>combined</td><td><span class='pill ok'>7/7</span></td><td>—</td><td>0</td></tr>
+<tr><td>AMD Radeon</td><td class='mono'>handoff.md</td><td><span class='pill ok'>7/7</span></td><td>—</td><td>0</td></tr>
+<tr><td>AMD Radeon</td><td class='mono'>AGENTS.md</td><td><span class='pill warn'>6/7</span></td><td>acceptance</td><td>0</td></tr>
+<tr><td>AMD Radeon</td><td class='mono'>context.json</td><td><span class='pill ok'>7/7</span></td><td>—</td><td>0</td></tr>
+<tr><td>AMD Radeon</td><td class='mono'>combined</td><td><span class='pill ok'>7/7</span></td><td>—</td><td>0</td></tr>
+<tr><td>SenseNova</td><td class='mono'>AGENTS.md（修复后）</td><td><span class='pill ok'>7/7</span></td><td>—</td><td>0</td></tr>
+<tr><td>AMD Radeon</td><td class='mono'>AGENTS.md（修复后）</td><td><span class='pill ok'>7/7</span></td><td>—</td><td>0</td></tr></tbody></table>
+<p class="small">“缺失”是关键词/语义检查结果，不等于回答不可用；例如 handoff.md 的 refs 在一个模型里没有逐字出现，但动作和文件路径仍然给出。修复后的 AGENTS.md 两边都是 7/7。</p>
+</section>
+
+<section><div class="sec"><div class="num">04</div><div><h2>修复</h2></div></div>
+<p><code>app/agentsmd.py</code> 现在做两件事：本地规则版在任务行和独立的 <code>## 验收标准（Definition of Done）</code> 节里写入验收项；AI 生成 prompt 明确要求每个未完成任务带验收标准，并把 agent、due_date、refs、acceptance、depends_on 一起送入模型。</p>
+<p>回归：<code>pytest tests/test_agent_files.py tests/test_p1_absorb.py</code> <strong>46 passed</strong>。v2 生成 1,272 字，包含完整的验收标准。</p>
+<p class="small">注意：v2 生成走了 local fallback（AI 端点本次未成功返回），所以这条证据验证的是“兜底也完整”；AI prompt 已同步修改，但还需要一次成功的 AI 生成来验证 prompt 路径。</p>
+</section>
+
+<section><div class="sec"><div class="num">05</div><div><h2>MCP 实测</h2></div></div>
+<p><code>kanban_context</code> 以 <code>project_id</code> 调用成功，返回了项目状态、45% 进度、交接说明、下一步、三条记忆、待办任务、就绪度 100/100 和实时链接。也就是说，B 智能体通过 MCP 拿到的上下文与 HTTP context 同源，不需要人再粘贴。</p>
+<p class="small">MCP 全工具测试另为 89/89 通过（前一轮接口矩阵）。</p>
+</section>
+
+<section><div class="sec"><div class="num">06</div><div><h2>仍需收口</h2></div></div>
+<ul class="small">
+<li>本次修复已随 <strong>v1.5.1</strong> 提交并重打包；当前 exe 已包含 AGENTS.md 验收标准，<code>frozen_smoke</code> 11/11。</li>
+<li>前端 10 模块分层重构已随主线提交（5350842）；当前工作区仅剩交付目录未跟踪。</li>
+<li>handoff.md 单独使用时，一个模型对 refs 的逐字覆盖略弱；要求 100% 零追问时，优先发 <code>context.json</code> 或 combined 材料。</li>
+<li>AI 生成的 AGENTS.md 本次回退到 local；需要一次真实 AI 生成验证 prompt 路径。</li>
+<li>接管验证不等于 UI 验证；界面/响应式/可访问性另见之前的浏览器审计。</li>
+</ul>
+</section>
+
+<section><div class="sec"><div class="num">07</div><div><h2>证据</h2></div></div>
+<ul class="small"><li><code>agent-files.json</code> — C:\Users\Admin（无密码）\.openclaw-autoclaw\agents\auto-designer\workspace\.cluster\handoff-drill\artifacts\agent-files.json</li>
+<li><code>AGENTS.generated.md</code> — C:\Users\Admin（无密码）\.openclaw-autoclaw\agents\auto-designer\workspace\.cluster\handoff-drill\artifacts\AGENTS.generated.md</li>
+<li><code>context.json</code> — C:\Users\Admin（无密码）\.openclaw-autoclaw\agents\auto-designer\workspace\.cluster\handoff-drill\artifacts\context.json</li>
+<li><code>git.json</code> — C:\Users\Admin（无密码）\.openclaw-autoclaw\agents\auto-designer\workspace\.cluster\handoff-drill\artifacts\git.json</li>
+<li><code>handoff.html</code> — C:\Users\Admin（无密码）\.openclaw-autoclaw\agents\auto-designer\workspace\.cluster\handoff-drill\artifacts\handoff.html</li>
+<li><code>handoff.md</code> — C:\Users\Admin（无密码）\.openclaw-autoclaw\agents\auto-designer\workspace\.cluster\handoff-drill\artifacts\handoff.md</li>
+<li><code>agent-b-results.json</code> / <code>agent-b-v2.json</code> — 原始模型回答</li>
+<li><code>scores.json</code> — 语义评分</li>
+<li><code>agentsmd-tests.log</code> — 46 passed</li>
+</ul>
+<pre>复跑：
+.venv\Scripts\python.exe .cluster\handoff-drill\setup_scenario.py
+.venv\Scripts\python.exe .cluster\handoff-drill\run_agent_b.py
+.venv\Scripts\python.exe .cluster\handoff-drill\retest_agents_v2.py</pre>
+</section>
+
+<div class="foot">AI 交接看板 · 智能体接管验证 · 2026-10-18<br>
+2 models · 8 blind runs · 0 clarification requests · context 7/7 · AGENTS v2 7/7<br>
+本报告对应的唯一代码修复已随 v1.5.1 提交（e937c40）；exe 已重打包并通过 frozen_smoke 11/11。</div>
+</main></body></html>

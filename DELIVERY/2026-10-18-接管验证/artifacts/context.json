@@ -1,0 +1,135 @@
+{
+  "app": "ai-kanban",
+  "schema_version": 2,
+  "generated_at": "2026-10-18 01:51",
+  "usage_hint": "把本 JSON 作为项目上下文直接喂给 AI 智能体即可接手；配合看板 MCP 工具可读写任务",
+  "project": {
+    "id": "024bd63a67f7",
+    "name": "订单导出流式化",
+    "status": "进行中",
+    "progress": 45,
+    "priority": "高",
+    "tags": [
+      "orders",
+      "export",
+      "handoff-drill"
+    ],
+    "repo_path": "C:\\Users\\ADMIN~1\\AppData\\Local\\Temp\\handoff_target_c6a9682f",
+    "background": "订单导出目前一次性把全部行读进内存，10 万行时 OOM。目标是把 export_orders 改成分块流式写入，同时保持导出 API 的返回结构不变。",
+    "handoff_note": "先读 README 和 src/orders.py 的 export_orders。当前分支有 Agent A 未提交的流式实现草稿；不要覆盖用户改动。",
+    "next_action": "审查 Agent A 的流式导出草稿，补并发导出测试，再更新 README。"
+  },
+  "memories": [
+    {
+      "id": "a96e5e0a0a19",
+      "pid": "024bd63a67f7",
+      "type": "决策",
+      "text": "导出 API 返回结构不能改：客户端依赖 rows 和 total。",
+      "source": "Agent A",
+      "time": "2026-10-18 01:50"
+    },
+    {
+      "id": "010b4c71ca2e",
+      "pid": "024bd63a67f7",
+      "type": "坑",
+      "text": "Windows 路径统一用 pathlib，不要拼反斜杠字符串。",
+      "source": "Agent A",
+      "time": "2026-10-18 01:50"
+    },
+    {
+      "id": "341927c57a9a",
+      "pid": "024bd63a67f7",
+      "type": "约定",
+      "text": "大文件按 8192 行/块流式写入，内存峰值目标 < 50MB。",
+      "source": "Agent A",
+      "time": "2026-10-18 01:50"
+    }
+  ],
+  "expired_memory_count": 0,
+  "code_reality": {
+    "available": true,
+    "branch": "master",
+    "last_commit_at": "2026-10-18 01:50",
+    "last_commit_subject": "initial orders service",
+    "days_since_commit": 0,
+    "uncommitted_files": 1
+  },
+  "start_here": [
+    {
+      "id": "5e7da7dc168e",
+      "title": "更新导出文档与运维说明",
+      "priority": "中",
+      "refs": [
+        "README.md"
+      ]
+    }
+  ],
+  "tasks": {
+    "todo": [
+      {
+        "id": "5e7da7dc168e",
+        "title": "更新导出文档与运维说明",
+        "status": "待办",
+        "priority": "中",
+        "refs": [
+          "README.md"
+        ],
+        "acceptance": [
+          "README 有分块/内存/重试说明"
+        ],
+        "desc": "在 README 写清分块大小、内存上限和失败重试语义。"
+      },
+      {
+        "id": "21e2760f6641",
+        "title": "补并发导出测试",
+        "status": "待办",
+        "priority": "高",
+        "refs": [
+          "tests/test_orders.py"
+        ],
+        "acceptance": [
+          "两个并发导出都成功",
+          "目标文件内容完整",
+          "无临时文件残留"
+        ],
+        "desc": "两个请求同时导出同一目标文件时不能互相覆盖；需要锁或每请求独立临时文件。",
+        "waiting_for": [
+          "实现 export_orders 分块流式写入"
+        ]
+      }
+    ],
+    "in_progress": [],
+    "review": [
+      {
+        "id": "0652a995ef8a",
+        "title": "实现 export_orders 分块流式写入",
+        "status": "待审查",
+        "priority": "高",
+        "due_date": "2026-10-19",
+        "agent": "Agent A",
+        "refs": [
+          "src/orders.py:export_orders",
+          "tests/test_orders.py"
+        ],
+        "acceptance": [
+          "10 万行导出不 OOM",
+          "现有 test_export_orders_keeps_contract 通过",
+          "返回结构仍为 {rows,total}"
+        ],
+        "desc": "按 8192 行分块写文件，避免 10 万行 OOM；返回结构保持 {rows,total}。",
+        "recent_journal": [
+          {
+            "time": "2026-10-18 01:50",
+            "text": "已改成 8192 行 chunk 写入，内存峰值约 30MB；现有契约测试通过，待人工审查。"
+          }
+        ]
+      }
+    ],
+    "blocked": [],
+    "done_count": 0
+  },
+  "readiness": {
+    "score": 100,
+    "missing": []
+  }
+}

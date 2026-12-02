@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 交接看板 · 后续进步空间</title>
+<style>
+:root{--paper:#f6f4ef;--ink:#171614;--ink2:#2b2925;--muted:#726c62;--faint:#9a9387;--line:#d8d1c5;--line2:#bdb4a5;--accent:#b8402c;--serif:"Songti SC","STSong","SimSun",serif;--sans:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;--mono:Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15.5px;line-height:1.8;-webkit-font-smoothing:antialiased}
+code{overflow-wrap:anywhere}a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(184,64,44,.35)}
+.wrap{max-width:1120px;min-width:0;margin:0 auto;padding:64px 54px 108px}
+.kicker{font:10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;gap:14px;align-items:center}.kicker:before{content:"";width:34px;height:1px;background:var(--accent)}
+h1{font-family:var(--serif);font-size:clamp(46px,6.4vw,82px);font-weight:500;line-height:1.02;letter-spacing:-.045em;margin:28px 0 18px;max-width:820px}
+h2{font-family:var(--serif);font-size:34px;font-weight:500;line-height:1.2;letter-spacing:-.02em;margin:0 0 12px}
+h3{font-size:17px;margin:28px 0 8px;font-weight:600}
+p{max-width:800px;margin:0 0 16px;color:var(--ink2)}.lead{font-family:var(--serif);font-size:21px;line-height:1.7;max-width:790px;color:var(--ink2)}
+.small{font-size:12.5px;line-height:1.75;color:var(--muted)}.muted{color:var(--muted)}
+.hero{border-bottom:1px solid var(--line2);padding-bottom:34px;margin-bottom:36px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:18px 0;margin:28px 0 38px}
+.metric b{display:block;font-family:var(--serif);font-size:42px;line-height:1;color:var(--accent);font-weight:500;letter-spacing:-.04em}.metric span{font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+section{padding-top:46px;margin-top:46px;border-top:1px solid var(--line)}
+.sec{display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:baseline;margin-bottom:20px}.num{font:10px var(--mono);color:var(--accent);letter-spacing:.1em}
+table{width:100%;border-collapse:collapse;margin:16px 0 26px;font-size:12.5px;line-height:1.6}th{font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;border-bottom:1px solid var(--line2);padding:0 9px 7px 0;font-weight:500}td{border-bottom:1px solid var(--line);padding:8px 9px 8px 0;vertical-align:top}.mono{font-family:var(--mono);font-size:10.5px}
+.pill{display:inline-block;font:9px var(--mono);letter-spacing:.05em;padding:1px 5px;border:1px solid var(--line2);white-space:nowrap}.pill.hot{color:var(--accent);border-color:var(--accent)}.pill.strong{color:var(--ink);border-color:var(--ink)}
+.callout{border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:20px 0;margin:26px 0;font-family:var(--serif);font-size:19px;line-height:1.65;max-width:840px}.callout strong{font-weight:500;color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:36px}
+.note{border-top:1px solid var(--line2);padding-top:11px;font-size:12px;line-height:1.8;color:var(--muted)}.note b{display:block;font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+figure{margin:26px 0 32px;max-width:940px}figure img{width:100%;display:block;border:1px solid var(--line2)}figcaption{font:9.5px var(--mono);line-height:1.7;color:var(--faint);margin-top:8px}
+pre{font:10.5px/1.8 var(--mono);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:13px 0;overflow-x:auto;white-space:pre;margin:16px 0 24px;max-width:100%}
+.foot{margin-top:70px;border-top:1px solid var(--line2);padding-top:16px;font:9.5px/1.8 var(--mono);color:var(--faint)}
+@media(max-width:760px){.wrap{padding:36px 22px 70px}.metrics{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}.sec{grid-template-columns:1fr;gap:4px}h1{font-size:46px}table{display:block;overflow-x:auto;white-space:normal;max-width:100%}td,th{white-space:normal}pre{max-width:100%}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="kicker">代码全景 · 实战可用性 · 2026-10-18 · v1.6.2</div>
+<h1>下一步，<br>不是再加一个功能。</h1>
+<p class="lead">这个项目已经不缺功能，也不缺测试。它真正缺的是一层“证据”：让看板知道代码里发生了什么，而不是只记录人上一次说了什么。</p>
+
+<div class="metrics">
+<div class="metric"><b>5,293</b><span>app 行数</span></div>
+<div class="metric"><b>5,251</b><span>web 行数</span></div>
+<div class="metric"><b>737</b><span>测试收集 / 732 通过</span></div>
+<div class="metric"><b>93%</b><span>分支覆盖率</span></div>
+</div>
+
+<section><div class="sec"><div class="num">01</div><div><h2>一句话判断</h2></div></div>
+<div class="callout">它是一个已经能用的<strong>人工项目真相层</strong>：项目、任务、交接、MCP 都成立。下一步最大的进步空间，是把它升级成<strong>证据驱动的项目真相层</strong>——代码变了，看板能察觉；进度变了，有证据可查；而不是继续加仪表盘。</div>
+<p>代码现实：<code>app/</code> 26 个文件、5,293 行，<code>web/</code> 12 个文件、5,251 行，<code>tests/</code> 34 个文件、9,093 行；59 个 <code>@app</code> 路由、23 个 MCP 工具；全量 737 收集 / 732 通过 / 93% 分支。工程底子明显强于产品完成度。</p>
+</section>
+
+<section><div class="sec"><div class="num">02</div><div><h2>全项目代码审计</h2></div></div>
+<table>
+<thead><tr><th style="width:150px">层</th><th>代码事实</th><th style="width:150px">判断</th></tr></thead>
+<tbody>
+<tr><td><strong>后端</strong></td><td><code>app/main.py</code> 2,709 行；26 个模块；59 个路由；纯函数拆分 + <code>mutate()</code> 单一写入口 + 跨进程锁。</td><td><span class="pill strong">强</span> 但路由层仍偏大</td></tr>
+<tr><td><strong>前端</strong></td><td>12 个模块、5,251 行；零框架、零构建、离线可用；225 处内联 style；emoji 图标仍是主力。</td><td><span class="pill strong">可用</span> 维护性中等</td></tr>
+<tr><td><strong>测试</strong></td><td>34 个测试文件、9,093 行；737 收集 / 732 通过 / 93% 分支；真实浏览器、MCP、变异探针。</td><td><span class="pill hot">最强</span></td></tr>
+<tr><td><strong>数据</strong></td><td>JSON + 原子替换 + last-good；1,000 项目列表 72ms；5,000 项目约 369ms。</td><td><span class="pill strong">个人规模足够</span></td></tr>
+<tr><td><strong>AI</strong></td><td>多端点容灾、真实模型可用；但长请求 15–31s，kimi-k3/NVIDIA 有失败回退。</td><td><span class="pill strong">可用</span> 不够稳</td></tr>
+<tr><td><strong>交接</strong></td><td>60/60 HTTP 路由、23 个 MCP 工具、9 个智能体入口；双模型盲测 0 次追问；context 7/7。</td><td><span class="pill hot">最强</span></td></tr>
+<tr><td><strong>代码卫生</strong></td><td>61 处 <code>except Exception</code>、17 处直接 <code>pass</code>；AGENTS.md 113KB；无 LICENSE。</td><td><span class="pill">需收口</span></td></tr>
+</tbody></table>
+<figure><img src="assets/current-overview.png" alt="AI 交接看板当前总览"><figcaption>当前 v1.6.2 总览。界面已经不是主要矛盾，真正的主矛盾在“看板记录”和“代码现实”之间。</figcaption></figure>
+</section>
+
+<section><div class="sec"><div class="num">03</div><div><h2>实战可用性的五个进步空间</h2></div></div>
+
+<h3>1. 最高优先：证据驱动的进度（P0）</h3>
+<p>现在 <code>progress</code> 是人工/智能体写入的声明值。实测：改文件并 commit 后，项目进度仍是 35%；触发 AI 分析后仍是 35%；git 从 1 个提交变成 2 个，AI 只是生成报告，不回写进度。</p>
+<p><strong>实战价值：</strong>每天不用凭记忆填百分比；代码变化会变成可见的“项目事件”，进度有证据、有审计。</p>
+<p><strong>做法：</strong>监听 <code>repo_path</code> 或 git post-commit → 防抖 → 文件/提交映射到项目与任务 → 生成“建议进度/状态” → 人确认才写入 → 记录 before/after/evidence/actor。不要静默让 LLM 写百分比。</p>
+<p class="small"><strong>验收：</strong>改文件 10s 内出现“代码有变化”；进度在人确认前不变；确认后写审计；全量测试通过。工作量约 1–2 天。</p>
+
+<h3>2. 智能体签到/签退协议（P1）</h3>
+<p>交接包已经能 7/7 让新智能体接手，但“干完一段活后自动更新看板”仍靠代理自觉调用 <code>kanban_update_project</code> / <code>kanban_log_progress</code>。建议把“接手 → 读 context → 开工 → 收工 → 更新 progress/next_action → 刷新交接包”做成标准协议，并在 MCP 提示词里强制。</p>
+<p><strong>实战价值：</strong>换智能体不用重新讲；也不会出现“代码干完了、看板还是 35%”。</p>
+
+<h3>3. 每日“发生了什么”摘要（P1）</h3>
+<p>现在有今日/收件箱/AI 报告，但没有“自上次打开以来：2 个新提交、1 个任务转待审查、1 个项目 7 天没动”的摘要。建议把 git、任务变更、阻塞、逾期合成一条日报，打开应用就能看到。</p>
+<p><strong>实战价值：</strong>减少人工巡检，尤其是多项目并行时。</p>
+
+<h3>4. AI 稳定性与长任务体验（P1）</h3>
+<p>真实模型链路能跑，但分析 9.2s、交接 31.4s、AGENTS.md 23.3s；kimi-k3 和 NVIDIA 会先失败再回退。建议：启动时做端点健康矩阵、自动禁用连续失败的模型、给长任务流式进度/取消、全局超时预算。</p>
+<p><strong>实战价值：</strong>不让用户在一次 AI 调用里等 30 秒还不知道发生了什么。</p>
+
+<h3>5. UI 与发布收口（P2）</h3>
+<p>v1.6.2 已经把顶栏、项目列表、空列、详情操作收过一轮；剩下的主要是 emoji 图标、没有点外部关闭的“更多”菜单、没有完整 axe 审计。发布层还缺代码签名、自动更新、LICENSE、崩溃报告。</p>
+<p><strong>实战价值：</strong>从“自己用”变成“敢发给别人用”。</p>
+</section>
+
+<section><div class="sec"><div class="num">04</div><div><h2>实战场景：改完之后每天会怎样</h2></div></div>
+<table>
+<thead><tr><th style="width:150px">场景</th><th>现在</th><th style="width:260px">下一步</th></tr></thead>
+<tbody>
+<tr><td>早上打开</td><td>看板显示上次手填的进度，需要自己回忆昨天改了什么</td><td>显示“2 个新提交 / 1 个任务待审查 / 1 个项目 7 天没动”</td></tr>
+<tr><td>换智能体</td><td>复制 context/AGENTS，已经可用</td><td>保持；让代理收工时自动更新看板</td></tr>
+<tr><td>改完代码</td><td>进度不变，需要手动改</td><td>出现“代码有变化，建议 45% → 60%”，确认后写审计</td></tr>
+<tr><td>下班前</td><td>自己回忆并更新 next_action</td><td>一键生成“今天做了什么 / 明天从哪开始”</td></tr>
+<tr><td>周末复盘</td><td>AI 报告 + 看板</td><td>报告里带 git 证据与进度变更记录</td></tr>
+</tbody></table>
+</section>
+
+<section><div class="sec"><div class="num">05</div><div><h2>不要做什么</h2></div></div>
+<div class="grid2">
+<div><h3>不建议现在做</h3><ul class="small">
+<li>多人协作/云同步/移动端——会改变产品定位，不是当前实战瓶颈。</li>
+<li>重写前端框架——现有零构建前端已经能跑，收益低。</li>
+<li>上 SQLite——1k 项目 72ms、5k 项目约 369ms，还没到触发线。</li>
+<li>继续加仪表盘卡片——信息已经够多，缺的是证据与动作。</li>
+<li>让 LLM 静默写进度——会把猜测污染成事实。</li>
+</ul></div>
+<div><h3>建议保持</h3><ul class="small">
+<li>交接包 / AGENTS.md / MCP context 的强项，继续做深。</li>
+<li>测试门禁、冻结自查、变异探针，保持。</li>
+<li>本地优先、单用户、JSON，先不换。</li>
+<li>UI 只做收口，不再大改。</li>
+</ul></div>
+</div>
+</section>
+
+<section><div class="sec"><div class="num">06</div><div><h2>两周推进顺序</h2></div></div>
+<table>
+<thead><tr><th style="width:110px">顺序</th><th>做什么</th><th>完成标准</th></tr></thead>
+<tbody>
+<tr><td><span class="pill hot">第 1 周</span></td><td>证据驱动进度 MVP：watcher/git hook + 项目/任务映射 + 建议进度 + 确认 + 审计</td><td>改文件后看板出现“代码变化”事件；progress 在人确认前不变；确认后写 before/after/actor</td></tr>
+<tr><td><span class="pill strong">第 1 周</span></td><td>智能体收工协议：MCP 提示词强制 log_progress / update_project；换代理时刷新交接包</td><td>代理完成一次任务后，看板 progress/next_action 自动更新</td></tr>
+<tr><td><span class="pill strong">第 2 周</span></td><td>每日摘要：git 提交 + 任务变更 + 逾期/阻塞合成一条</td><td>打开应用 5 秒内知道“昨天到现在发生了什么”</td></tr>
+<tr><td><span class="pill strong">第 2 周</span></td><td>AI 健康矩阵与长任务进度/取消</td><td>失败端点自动禁用；长请求有阶段提示，可取消</td></tr>
+</tbody></table>
+</section>
+
+<section><div class="sec"><div class="num">07</div><div><h2>证据与边界</h2></div></div>
+<table>
+<thead><tr><th style="width:200px">证据</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td>进度真实性实验</td><td>文件改动 + commit 后 progress 35% 不变；AI 分析后仍 35%；git 1→2 提交，AI 报告 1 份</td></tr>
+<tr><td>接口矩阵</td><td>60/60 路由、75/75 检查；23 个 MCP 工具 89/89 测试</td></tr>
+<tr><td>接管盲测</td><td>2 模型 × 8 次，0 次追问；context 7/7</td></tr>
+<tr><td>规模</td><td>1k 项目 72ms；5k 项目约 369ms；越过 300ms 关注线</td></tr>
+<tr><td>代码卫生</td><td>61 处宽异常 / 17 处 pass；225 处内联样式；AGENTS 113KB；无 LICENSE</td></tr>
+</tbody></table>
+<p class="small">边界：本报告是代码与运行态审计，不是商业可行性结论。所有耗时为本机实测；AI 延迟受外部端点影响。当前版本 v1.6.2，UI 与接口矩阵可复核。</p>
+</section>
+
+<div class="foot">AI 交接看板 · 后续进步空间 · 2026-10-18 · v1.6.2<br>
+5,293 app lines · 5,251 web lines · 737 tests collected / 732 passed / 93% branch · 60 routes · 23 MCP tools<br>
+结论：下一步做“证据驱动进度”，不是再加功能。</div>
+</main></body></html>

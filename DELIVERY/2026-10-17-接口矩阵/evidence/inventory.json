@@ -1,0 +1,483 @@
+[
+  {
+    "path": "/openapi.json",
+    "methods": [
+      "GET",
+      "HEAD"
+    ],
+    "name": "openapi",
+    "endpoint": "<function FastAPI.setup.<locals>.openapi at 0x000001B99564BC40>"
+  },
+  {
+    "path": "/",
+    "methods": [
+      "GET"
+    ],
+    "name": "index",
+    "endpoint": "<function index at 0x000001B99564BB00>"
+  },
+  {
+    "path": "/api/health",
+    "methods": [
+      "GET"
+    ],
+    "name": "health",
+    "endpoint": "<function health at 0x000001B995674180>"
+  },
+  {
+    "path": "/api/context/{pid}",
+    "methods": [
+      "GET"
+    ],
+    "name": "project_context",
+    "endpoint": "<function project_context at 0x000001B995674360>"
+  },
+  {
+    "path": "/api/search/tasks",
+    "methods": [
+      "GET"
+    ],
+    "name": "search_tasks",
+    "endpoint": "<function search_tasks at 0x000001B995674720>"
+  },
+  {
+    "path": "/api/projects",
+    "methods": [
+      "GET"
+    ],
+    "name": "list_projects",
+    "endpoint": "<function list_projects at 0x000001B9957B0360>"
+  },
+  {
+    "path": "/api/projects",
+    "methods": [
+      "POST"
+    ],
+    "name": "create_project",
+    "endpoint": "<function create_project at 0x000001B9957B0540>"
+  },
+  {
+    "path": "/api/views",
+    "methods": [
+      "GET"
+    ],
+    "name": "list_views",
+    "endpoint": "<function list_views at 0x000001B9957B02C0>"
+  },
+  {
+    "path": "/api/views",
+    "methods": [
+      "POST"
+    ],
+    "name": "save_view",
+    "endpoint": "<function save_view at 0x000001B9957B05E0>"
+  },
+  {
+    "path": "/api/views/{vid}",
+    "methods": [
+      "PATCH"
+    ],
+    "name": "rename_view",
+    "endpoint": "<function rename_view at 0x000001B9957B0900>"
+  },
+  {
+    "path": "/api/views/{vid}",
+    "methods": [
+      "DELETE"
+    ],
+    "name": "delete_view",
+    "endpoint": "<function delete_view at 0x000001B9957B0AE0>"
+  },
+  {
+    "path": "/api/projects/{pid}",
+    "methods": [
+      "GET"
+    ],
+    "name": "get_project",
+    "endpoint": "<function get_project at 0x000001B9957B0B80>"
+  },
+  {
+    "path": "/api/projects/{pid}/stats",
+    "methods": [
+      "GET"
+    ],
+    "name": "get_project_stats",
+    "endpoint": "<function get_project_stats at 0x000001B9957B0E00>"
+  },
+  {
+    "path": "/api/projects/{pid}/assign",
+    "methods": [
+      "POST"
+    ],
+    "name": "auto_assign_tasks",
+    "endpoint": "<function auto_assign_tasks at 0x000001B9957B0FE0>"
+  },
+  {
+    "path": "/api/projects/{pid}",
+    "methods": [
+      "PATCH"
+    ],
+    "name": "patch_project_http",
+    "endpoint": "<function patch_project_http at 0x000001B9957B14E0>"
+  },
+  {
+    "path": "/api/projects/{pid}",
+    "methods": [
+      "PUT"
+    ],
+    "name": "update_project",
+    "endpoint": "<function update_project at 0x000001B9957B16C0>"
+  },
+  {
+    "path": "/api/projects/{pid}",
+    "methods": [
+      "DELETE"
+    ],
+    "name": "delete_project",
+    "endpoint": "<function delete_project at 0x000001B9957B18A0>"
+  },
+  {
+    "path": "/api/projects/bulk-delete",
+    "methods": [
+      "POST"
+    ],
+    "name": "bulk_delete_projects",
+    "endpoint": "<function bulk_delete_projects at 0x000001B9957B1A80>"
+  },
+  {
+    "path": "/api/projects/{pid}/tasks",
+    "methods": [
+      "POST"
+    ],
+    "name": "create_task",
+    "endpoint": "<function create_task at 0x000001B9957B1DA0>"
+  },
+  {
+    "path": "/api/tasks/{tid}",
+    "methods": [
+      "GET"
+    ],
+    "name": "get_task",
+    "endpoint": "<function get_task at 0x000001B9957B2200>"
+  },
+  {
+    "path": "/api/tasks/{tid}",
+    "methods": [
+      "PATCH"
+    ],
+    "name": "patch_task_http",
+    "endpoint": "<function patch_task_http at 0x000001B9957B23E0>"
+  },
+  {
+    "path": "/api/tasks/{tid}",
+    "methods": [
+      "PUT"
+    ],
+    "name": "update_task",
+    "endpoint": "<function update_task at 0x000001B9957B25C0>"
+  },
+  {
+    "path": "/api/tasks/{tid}/journal",
+    "methods": [
+      "POST"
+    ],
+    "name": "add_task_journal",
+    "endpoint": "<function add_task_journal at 0x000001B9957B2A20>"
+  },
+  {
+    "path": "/api/tasks/{tid}",
+    "methods": [
+      "DELETE"
+    ],
+    "name": "delete_task",
+    "endpoint": "<function delete_task at 0x000001B9957B2AC0>"
+  },
+  {
+    "path": "/api/export/{pid}",
+    "methods": [
+      "GET"
+    ],
+    "name": "export_handoff",
+    "endpoint": "<function export_handoff at 0x000001B9957B2DE0>"
+  },
+  {
+    "path": "/api/stats",
+    "methods": [
+      "GET"
+    ],
+    "name": "api_stats",
+    "endpoint": "<function api_stats at 0x000001B9957B2FC0>"
+  },
+  {
+    "path": "/api/export/save",
+    "methods": [
+      "POST"
+    ],
+    "name": "save_export",
+    "endpoint": "<function save_export at 0x000001B9957B3240>"
+  },
+  {
+    "path": "/api/export-all",
+    "methods": [
+      "GET"
+    ],
+    "name": "export_all",
+    "endpoint": "<function export_all at 0x000001B9957B3420>"
+  },
+  {
+    "path": "/api/today",
+    "methods": [
+      "GET"
+    ],
+    "name": "today_tasks",
+    "endpoint": "<function today_tasks at 0x000001B9957B3600>"
+  },
+  {
+    "path": "/api/inbox",
+    "methods": [
+      "GET"
+    ],
+    "name": "inbox",
+    "endpoint": "<function inbox at 0x000001B9957B37E0>"
+  },
+  {
+    "path": "/api/export/page/{pid}",
+    "methods": [
+      "GET"
+    ],
+    "name": "export_handoff_page",
+    "endpoint": "<function export_handoff_page at 0x000001B9957B39C0>"
+  },
+  {
+    "path": "/api/ai/trends",
+    "methods": [
+      "GET"
+    ],
+    "name": "ai_trends",
+    "endpoint": "<function ai_trends at 0x000001B9957B3BA0>"
+  },
+  {
+    "path": "/api/export/agentsmd/{pid}",
+    "methods": [
+      "POST"
+    ],
+    "name": "export_agentsmd",
+    "endpoint": "<function export_agentsmd at 0x000001B9957B3EC0>"
+  },
+  {
+    "path": "/api/export/agent-files/{pid}",
+    "methods": [
+      "POST"
+    ],
+    "name": "export_agent_files",
+    "endpoint": "<function export_agent_files at 0x000001B99580C220>"
+  },
+  {
+    "path": "/api/backup",
+    "methods": [
+      "POST"
+    ],
+    "name": "create_backup",
+    "endpoint": "<function create_backup at 0x000001B99580C2C0>"
+  },
+  {
+    "path": "/api/backups",
+    "methods": [
+      "GET"
+    ],
+    "name": "list_backups",
+    "endpoint": "<function list_backups at 0x000001B99580C540>"
+  },
+  {
+    "path": "/api/data/export",
+    "methods": [
+      "GET"
+    ],
+    "name": "export_all_data",
+    "endpoint": "<function export_all_data at 0x000001B99580C7C0>"
+  },
+  {
+    "path": "/api/data/import",
+    "methods": [
+      "POST"
+    ],
+    "name": "import_all_data",
+    "endpoint": "<function import_all_data at 0x000001B99580CAE0>"
+  },
+  {
+    "path": "/api/usage",
+    "methods": [
+      "GET"
+    ],
+    "name": "usage_stats",
+    "endpoint": "<function usage_stats at 0x000001B99580CCC0>"
+  },
+  {
+    "path": "/api/memories",
+    "methods": [
+      "GET"
+    ],
+    "name": "list_memories",
+    "endpoint": "<function list_memories at 0x000001B99580D580>"
+  },
+  {
+    "path": "/api/memories",
+    "methods": [
+      "POST"
+    ],
+    "name": "add_memory",
+    "endpoint": "<function add_memory at 0x000001B99580D6C0>"
+  },
+  {
+    "path": "/api/memories/{mid}",
+    "methods": [
+      "DELETE"
+    ],
+    "name": "delete_memory",
+    "endpoint": "<function delete_memory at 0x000001B99580D800>"
+  },
+  {
+    "path": "/api/sessions/scan",
+    "methods": [
+      "GET"
+    ],
+    "name": "scan_sessions",
+    "endpoint": "<function scan_sessions at 0x000001B99580D9E0>"
+  },
+  {
+    "path": "/api/sessions/preview",
+    "methods": [
+      "GET"
+    ],
+    "name": "preview_session",
+    "endpoint": "<function preview_session at 0x000001B99580DBC0>"
+  },
+  {
+    "path": "/api/sessions/ingest",
+    "methods": [
+      "POST"
+    ],
+    "name": "ingest_session",
+    "endpoint": "<function ingest_session at 0x000001B99580DDA0>"
+  },
+  {
+    "path": "/api/recoverable",
+    "methods": [
+      "GET"
+    ],
+    "name": "list_recoverable",
+    "endpoint": "<function list_recoverable at 0x000001B99580E0C0>"
+  },
+  {
+    "path": "/api/restore",
+    "methods": [
+      "POST"
+    ],
+    "name": "restore_data",
+    "endpoint": "<function restore_data at 0x000001B99580E2A0>"
+  },
+  {
+    "path": "/api/ai/summarize",
+    "methods": [
+      "POST"
+    ],
+    "name": "ai_summarize",
+    "endpoint": "<function ai_summarize at 0x000001B99580E660>"
+  },
+  {
+    "path": "/api/projects/{pid}/next",
+    "methods": [
+      "GET"
+    ],
+    "name": "next_tasks",
+    "endpoint": "<function next_tasks at 0x000001B99580E700>"
+  },
+  {
+    "path": "/api/projects/{pid}/git",
+    "methods": [
+      "GET"
+    ],
+    "name": "project_git",
+    "endpoint": "<function project_git at 0x000001B99580E8E0>"
+  },
+  {
+    "path": "/api/projects/{pid}/graph",
+    "methods": [
+      "GET"
+    ],
+    "name": "project_graph",
+    "endpoint": "<function project_graph at 0x000001B99580EAC0>"
+  },
+  {
+    "path": "/api/ai/config",
+    "methods": [
+      "GET"
+    ],
+    "name": "get_ai_config",
+    "endpoint": "<function get_ai_config at 0x000001B99580EE80>"
+  },
+  {
+    "path": "/api/ai/config",
+    "methods": [
+      "PUT"
+    ],
+    "name": "put_ai_config",
+    "endpoint": "<function put_ai_config at 0x000001B99580F060>"
+  },
+  {
+    "path": "/api/ai/test",
+    "methods": [
+      "POST"
+    ],
+    "name": "ai_test_connection",
+    "endpoint": "<function ai_test_connection at 0x000001B99580F240>"
+  },
+  {
+    "path": "/api/ai/analyze",
+    "methods": [
+      "POST"
+    ],
+    "name": "ai_analyze",
+    "endpoint": "<function ai_analyze at 0x000001B99580F920>"
+  },
+  {
+    "path": "/api/ai/reports",
+    "methods": [
+      "GET"
+    ],
+    "name": "ai_reports",
+    "endpoint": "<function ai_reports at 0x000001B99580FB00>"
+  },
+  {
+    "path": "/api/ai/reports/{rid}",
+    "methods": [
+      "GET"
+    ],
+    "name": "ai_report_detail",
+    "endpoint": "<function ai_report_detail at 0x000001B99580FCE0>"
+  },
+  {
+    "path": "/api/ai/apply-suggestions",
+    "methods": [
+      "POST"
+    ],
+    "name": "ai_apply_suggestions",
+    "endpoint": "<function ai_apply_suggestions at 0x000001B99580FF60>"
+  },
+  {
+    "path": "/api/ai/handoff/{pid}",
+    "methods": [
+      "POST"
+    ],
+    "name": "ai_generate_handoff",
+    "endpoint": "<function ai_generate_handoff at 0x000001B9958540E0>"
+  },
+  {
+    "path": "/api/ai/command",
+    "methods": [
+      "POST"
+    ],
+    "name": "ai_command",
+    "endpoint": "<function ai_command at 0x000001B995854360>"
+  }
+]

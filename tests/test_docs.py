@@ -155,6 +155,25 @@ def test_mutation_probe_count_matches_both_docs():
     assert f"注入 {n} 处语义改动" in AGENTS, f"AGENTS.md 模块表探针数应写 {n}"
 
 
+def test_agents_does_not_claim_a_current_main_py_line_count():
+    """AGENTS.md 不许把 `main.py` 的**当前行数**写成断言 —— 写死即漂移。
+
+    2026-12-02 实测：文档写「现 3255 行」，HEAD 已 3637、工作区 3815，差 560 行。
+    根因不是谁忘了改，而是**这类数字不该进文档**：main.py 是活跃文件，每次功能轮都改它，
+    把当前行数写进常驻文档等于给每次提交加一道「记得改文档」的人肉门禁 —— 必然漂。
+
+    历史叙事里的数字（`docs/进度与版本档案.md` 里「某日拆到 3255 行」）是过去的事实，
+    不在此禁列。这里只钉**常驻文档** AGENTS.md 的目录表：不许出现「现 N 行 / 当前 N 行」。
+    要现值就跑 `wc -l app/main.py`，文档只给命令。
+    """
+    rows = [ln for ln in AGENTS.splitlines() if ln.startswith("| `app/main.py` |")]
+    assert len(rows) == 1, "AGENTS.md 目录表里应恰有一行 main.py"
+    row = rows[0]
+    assert not re.search(r"(现|当前)\s*\d+\s*行", row), (
+        f"目录表把 main.py 当前行数写死了（必然漂移）：{row}")
+    assert "wc -l app/main.py" in row, "目录表应给出取当前行数的命令"
+
+
 def test_documented_test_file_count_is_real():
     """AGENTS.md 写死的"测试文件数"必须等于 tests/ 下真实存在的 test_*.py 个数。
 

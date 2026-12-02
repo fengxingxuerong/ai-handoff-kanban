@@ -1,0 +1,32 @@
+[
+  {
+    "model": "SenseNova",
+    "endpoint": "SenseNova",
+    "score": 5,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": false,
+      "constraints": true,
+      "acceptance": false,
+      "refs": true
+    },
+    "text": "1. 项目目标：将 export_orders 改成分块流式写入，避免 10 万行导出时 OOM，同时保持导出 API 返回结构不变。\n\n2. 当前进度：进行中，进度 45%；当前分支有 Agent A 未提交的流式实现草稿；下一步是审查草稿、补并发导出测试、更新 README。\n\n3. 现在最该做的 3 个动作：\n   - 审查 Agent A 的 export_orders 分块流式写入草稿，确认不覆盖用户改动；\n   - 补并发导出测试（两个并发导出成功、文件完整、无临时文件残留）；\n   - 更新 README，补充分块、内存、重试说明。\n\n4. 关键约束：\n   - 导出 API 返回结构必须保持 `{rows,total}`，不能改变；\n   - Windows 路径必须用 pathlib，不能拼反斜杠字符串；\n   - 大文件按 8192 行/块流式写入，内存峰值目标 < 50MB；\n   - 不要覆盖用户改动，尤其是 Agent A 未提交的草稿。\n\n5. 验收标准：\n   - 10 万行导出不 OOM；\n   - 现有 `test_export_orders_keeps_contract` 通过；\n   - 返回结构仍为 `{rows,total}`；\n   - README 有分块/内存/重试说明；\n   - 两个并发导出都成功；\n   - 目标文件内容完整；\n   - 无临时文件残留。\n\n6. 需要先读哪些文件：\n   - `README.md`\n   - `src/orders.py`（重点看 `export_orders`）\n   - `tests/test_orders.py`\n   - `package.json` 或 `pyproject.toml`（用于查找构建/测试命令）"
+  },
+  {
+    "model": "AMD Radeon",
+    "endpoint": "AMD Radeon",
+    "score": 5,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": false,
+      "constraints": true,
+      "acceptance": false,
+      "refs": true
+    },
+    "text": "1) 项目目标：将订单导出功能从一次性全量读入内存改为分块流式写入，解决10万行数据时的OOM问题，同时保持导出API返回结构不变。\n2) 当前进度：进行中（45%），已有Agent A未提交的流式实现草稿，尚未审查、补并发测试和更新README。\n3) 现在最该做的3个动作：审查Agent A的流式导出草稿并确保不覆盖用户改动；补并发导出测试；更新README的导出文档与运维说明。\n4) 关键约束：导出API返回结构必须保持{rows,total}不变；Windows路径必须用pathlib；大文件按8192行/块流式写入，内存峰值目标<50MB；不能覆盖用户改动。\n5) 验收标准：10万行导出不OOM；现有test_export_orders_keeps_contract通过；返回结构仍为{rows,total}；两个并发导出都成功且目标文件内容完整、无临时文件残留；README有分块/内存/重试说明。\n6) 需要先读哪些文件：README.md、src/orders.py（重点export_orders）、tests/test_orders.py、package.json或pyproject.toml（查看构建/测试命令）。"
+  }
+]

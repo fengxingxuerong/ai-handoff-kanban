@@ -1,0 +1,273 @@
+{
+  "console": [
+    "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "pageerrors": [],
+  "titles": {
+    "1280": [
+      {
+        "text": "示例项目 A · 后台系统",
+        "w": 253,
+        "need": 253,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 B · 内容流水线",
+        "w": 253,
+        "need": 253,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 C · 文本润色工具",
+        "w": 253,
+        "need": 253,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 D · 扫描器",
+        "w": 253,
+        "need": 253,
+        "truncated": false
+      }
+    ],
+    "1440": [
+      {
+        "text": "示例项目 A · 后台系统",
+        "w": 189,
+        "need": 189,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 B · 内容流水线",
+        "w": 189,
+        "need": 189,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 C · 文本润色工具",
+        "w": 189,
+        "need": 189,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 D · 扫描器",
+        "w": 189,
+        "need": 189,
+        "truncated": false
+      }
+    ],
+    "1920": [
+      {
+        "text": "示例项目 A · 后台系统",
+        "w": 214,
+        "need": 214,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 B · 内容流水线",
+        "w": 214,
+        "need": 214,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 C · 文本润色工具",
+        "w": 214,
+        "need": 214,
+        "truncated": false
+      },
+      {
+        "text": "示例项目 D · 扫描器",
+        "w": 214,
+        "need": 214,
+        "truncated": false
+      }
+    ]
+  },
+  "dialogs": [
+    {
+      "ref": "proj-modal-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": "task-modal-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": "assign-modal-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": null,
+      "exists": false,
+      "inside": false,
+      "label": "AI 设置"
+    },
+    {
+      "ref": "ai-cmd-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": "ai-handoff-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": "trend-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": "today-modal-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": "inbox-modal-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": "package-title",
+      "exists": true,
+      "inside": true,
+      "label": null
+    },
+    {
+      "ref": null,
+      "exists": false,
+      "inside": false,
+      "label": "命令面板 Ctrl+K 快速唤起"
+    },
+    {
+      "ref": null,
+      "exists": false,
+      "inside": false,
+      "label": "会话捕获 自动发现本机 AI 工具的最近会话，提炼入库"
+    },
+    {
+      "ref": null,
+      "exists": false,
+      "inside": false,
+      "label": "生成 AGENTS.md Linux Foundation 标准 · 给 AI 编码代理的项目上下文"
+    },
+    {
+      "ref": null,
+      "exists": false,
+      "inside": false,
+      "label": "会话提炼 把与其他 AI 的对话粘进来，自动提炼成任务与交接更新"
+    }
+  ],
+  "forms": {
+    "project": [
+      {
+        "id": "f-name",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "f-status",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "f-priority",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "f-progress",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "f-tag-input",
+        "hasFor": false,
+        "aria": "新标签"
+      },
+      {
+        "id": "f-repo",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "f-bg",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "f-handoff",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "f-next",
+        "hasFor": true,
+        "aria": ""
+      }
+    ],
+    "task": [
+      {
+        "id": "t-title",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-desc",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-acceptance",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-refs",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-deps",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-status",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-priority",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-agent",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-due",
+        "hasFor": true,
+        "aria": ""
+      },
+      {
+        "id": "t-milestone",
+        "hasFor": true,
+        "aria": ""
+      }
+    ]
+  }
+}

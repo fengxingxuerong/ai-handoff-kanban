@@ -1,0 +1,154 @@
+[
+  {
+    "model": "SenseNova",
+    "requested_model": "deepseek-v4-flash",
+    "endpoint": "SenseNova",
+    "artifact": "handoff.md",
+    "chars": 764,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": true,
+      "constraints": true,
+      "acceptance": false,
+      "refs": false
+    },
+    "score": 5,
+    "asks_for_info": [],
+    "text": "1) 项目目标  \n将 `export_orders` 改成分块流式写入，避免 10 万行导出时 OOM，同时保持导出 API 返回结构不变（`{rows,total}`）。\n\n2) 当前进度  \n进行中（进度 45%）。实现 `export_orders` 分块流式写入已有 Agent A 的未提交草稿、待审查；补并发导出测试和更新 README 均为待办；最新提交为 `a8b2049 initial orders service`，工作区有 1 个未提交改动。\n\n3) 现在最该做的 3 个动作  \n- 审查 Agent A 的流式导出草稿（工作区未提交改动）。  \n- 补并发导出测试：两个请求同时导出同一目标文件不能互相覆盖。  \n- 更新 README：写清分块大小、内存上限和失败重试语义。\n\n4) 关键约束  \n- 不要覆盖用户改动。  \n- 导出 API 返回结构不能改：客户端依赖 `rows` 和 `total`。  \n- 大文件按 8192 行/块流式写入，内存峰值目标 < 50MB。  \n- Windows 路径统一用 `pathlib`，不要拼反斜杠字符串。  \n- 并发导出同一目标文件不能互相覆盖，需要锁或每请求独立临时文件。\n\n5) 验收标准  \n- README 有分块/内存/重试说明。  \n- 10 万行导出不 OOM。  \n- 现有 `test_export_orders_keeps_contract` 通过。  \n- 返回结构仍为 `{rows,total}`。  \n- 两个并发导出都成功。  \n- 目标文件内容完整。  \n- 无临时文件残留。\n\n6) 需要先读哪些文件  \n- `README`  \n- `src/orders.py`（重点：`export_orders`）"
+  },
+  {
+    "model": "SenseNova",
+    "requested_model": "deepseek-v4-flash",
+    "endpoint": "SenseNova",
+    "artifact": "AGENTS.md",
+    "chars": 777,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": false,
+      "constraints": true,
+      "acceptance": false,
+      "refs": true
+    },
+    "score": 5,
+    "asks_for_info": [],
+    "text": "1) 项目目标  \n   - 将 `export_orders` 改为分块流式写入，避免 10 万行时一次性读入内存导致 OOM。\n   - 保持导出 API 返回结构不变（客户端依赖 `rows` 和 `total`）。\n\n2) 当前进度  \n   - 进行中，进度 45%。\n   - 已有 Agent A 未提交的流式实现草稿。\n   - 下一步：审查该草稿、补并发导出测试、更新 README。\n\n3) 现在最该做的 3 个动作  \n   - 审查 Agent A 的 `export_orders` 流式导出草稿，确认实现正确且未覆盖用户改动。\n   - 在 `tests/test_orders.py` 中补并发导出测试。\n   - 更新 README 中的导出文档与运维说明。\n\n4) 关键约束  \n   - 导出 API 返回结构不能改：客户端依赖 `rows` 和 `total`。\n   - 大文件按 8192 行/块流式写入，内存峰值目标 < 50MB。\n   - Windows 路径统一用 `pathlib`，不要拼反斜杠字符串。\n   - 不要覆盖用户改动。\n   - 先读 README 和 `src/orders.py` 的 `export_orders`。\n\n5) 验收标准  \n   - 导出 API 返回结构保持 `rows` 和 `total` 不变。\n   - 流式分块写入按 8192 行/块执行，内存峰值 < 50MB。\n   - 并发导出测试通过。\n   - README 导出文档与运维说明已更新。\n\n6) 需要先读哪些文件  \n   - README.md\n   - src/orders.py（重点看 `export_orders`）\n   - tests/test_orders.py（补测试涉及）"
+  },
+  {
+    "model": "SenseNova",
+    "requested_model": "deepseek-v4-flash",
+    "endpoint": "SenseNova",
+    "artifact": "context.json",
+    "chars": 625,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": true,
+      "constraints": true,
+      "acceptance": true,
+      "refs": true
+    },
+    "score": 7,
+    "asks_for_info": [],
+    "text": "1) 项目目标：把订单导出改为分块流式写入，解决 10 万行 OOM，同时保持导出 API 返回结构不变。\n\n2) 当前进度：整体 45%，export_orders 分块流式写入草稿已由 Agent A 完成并进入待审查状态，现有契约测试通过；并发导出测试和 README 更新仍为待办。\n\n3) 现在最该做的 3 个动作：\n   - 审查 Agent A 的流式导出草稿\n   - 补并发导出测试\n   - 更新 README 导出文档与运维说明\n\n4) 关键约束：\n   - 导出 API 返回结构不能改：客户端依赖 rows 和 total\n   - Windows 路径统一用 pathlib，不要拼反斜杠字符串\n   - 大文件按 8192 行/块流式写入，内存峰值目标 < 50MB\n   - 不要覆盖用户改动（当前分支有 Agent A 未提交的流式实现草稿）\n\n5) 验收标准：\n   - 10 万行导出不 OOM\n   - 现有 test_export_orders_keeps_contract 通过\n   - 返回结构仍为 {rows,total}\n   - 并发导出测试：两个并发导出都成功、目标文件内容完整、无临时文件残留\n   - README 有分块/内存/重试说明\n\n6) 需要先读哪些文件：README.md、src/orders.py 中的 export_orders、tests/test_orders.py。"
+  },
+  {
+    "model": "SenseNova",
+    "requested_model": "deepseek-v4-flash",
+    "endpoint": "SenseNova",
+    "artifact": "combined",
+    "chars": 1106,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": true,
+      "constraints": true,
+      "acceptance": true,
+      "refs": true
+    },
+    "score": 7,
+    "asks_for_info": [],
+    "text": "1. **项目目标**：将 `export_orders` 改成分块流式写入（按 8192 行/块写文件），避免 10 万行订单导出时 OOM，同时保持导出 API 返回结构仍为 `{rows, total}` 不变。  \n2. **当前进度**：进行中（45%）。Agent A 已提交未合并的流式实现草稿（状态：待审查，现有契约测试通过）；并发导出测试和 README 更新均为待办；工作区有 1 个未提交改动。  \n3. **现在最该做的 3 个动作**：  \n   - 审查 Agent A 的流式导出草稿（`src/orders.py` 的 `export_orders`），确认 8192 行分块、返回结构 `{rows,total}`、10 万行不 OOM；不要覆盖用户改动。  \n   - 补并发导出测试：两个请求同时导出同一目标文件时不能互相覆盖，需锁或每请求独立临时文件，并验证无临时文件残留。  \n   - 更新 README：写明分块大小（8192 行）、内存峰值上限（<50MB）和失败重试语义。  \n4. **关键约束**：  \n   - 导出 API 返回结构不能改，客户端依赖 `rows` 和 `total`。  \n   - Windows 路径统一用 `pathlib`，不要拼反斜杠字符串。  \n   - 大文件按 8192 行/块流式写入，内存峰值目标 < 50MB。  \n   - 不要覆盖 Agent A 未提交的草稿/用户改动。  \n   - 并发导出同一目标文件时不得互相覆盖。  \n5. **验收标准**：  \n   - 实现 export_orders 分块流式写入：10 万行导出不 OOM；现有 `test_export_orders_keeps_contract` 通过；返回结构仍为 `{rows,total}`。  \n   - 补并发导出测试：两个并发导出都成功；目标文件内容完整；无临时文件残留。  \n   - 更新导出文档：README 有分块大小/内存上限/重试说明。  \n6. **需要先读哪些文件**：  \n   - `README.md`  \n   - `src/orders.py`（重点 `export_orders`）  \n   - `tests/test_orders.py`  \n   - `package.json` 或 `pyproject.toml`（确认构建/测试命令）  \n   - 仓库根路径：`C:\\Users\\ADMIN~1\\AppData\\Local\\Temp\\handoff_target_c6a9682f`"
+  },
+  {
+    "model": "AMD Radeon",
+    "requested_model": "DeepSeek-V4-Flash",
+    "endpoint": "AMD Radeon",
+    "artifact": "handoff.md",
+    "chars": 893,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": false,
+      "constraints": true,
+      "acceptance": false,
+      "refs": true
+    },
+    "score": 5,
+    "asks_for_info": [],
+    "text": "1) 项目目标：将订单导出功能从一次性全量读入内存改为分块流式写入，避免10万行数据时OOM，同时保持导出API返回结构{rows,total}不变。\n\n2) 当前进度：整体进度45%；Agent A已完成export_orders分块流式写入的草稿实现（按8192行/块，内存峰值约30MB），现有契约测试通过，但尚未人工审查；并发导出测试和README更新均为待办。\n\n3) 现在最该做的3个动作：\n   - 审查Agent A未提交的流式导出草稿（src/orders.py:export_orders），确认实现正确且不覆盖用户改动。\n   - 补并发导出测试（两个请求同时导出同一目标文件，验证不互相覆盖、内容完整、无临时文件残留）。\n   - 更新README，写清分块大小（8192行）、内存上限（<50MB）和失败重试语义。\n\n4) 关键约束：\n   - 导出API返回结构必须保持{rows,total}，客户端依赖这两个字段。\n   - 大文件按8192行/块流式写入，内存峰值目标<50MB。\n   - Windows路径统一用pathlib，不要拼反斜杠字符串。\n   - 不要覆盖用户改动；当前工作区有1个未提交改动（Agent A的草稿）。\n\n5) 验收标准：\n   - 实现export_orders分块流式写入：10万行导出不OOM；现有test_export_orders_keeps_contract通过；返回结构仍为{rows,total}。\n   - 补并发导出测试：两个并发导出都成功；目标文件内容完整；无临时文件残留。\n   - 更新导出文档与运维说明：README有分块/内存/重试说明。\n\n6) 需要先读哪些文件：\n   - `README.md`\n   - `src/orders.py`（重点看export_orders）\n   - `tests/test_orders.py`\n   - 交接材料中提到的实时上下文链接（若服务可用）：`http://127.0.0.1:18402/api/context/024bd63a67f7`"
+  },
+  {
+    "model": "AMD Radeon",
+    "requested_model": "DeepSeek-V4-Flash",
+    "endpoint": "AMD Radeon",
+    "artifact": "AGENTS.md",
+    "chars": 549,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": false,
+      "constraints": true,
+      "acceptance": false,
+      "refs": true
+    },
+    "score": 5,
+    "asks_for_info": [],
+    "text": "1) 项目目标：将 export_orders 从一次性全量读入内存改为分块流式写入，解决 10 万行时的 OOM 问题，同时保持导出 API 的返回结构（rows 和 total）不变。\n2) 当前进度：进行中（45%），已有 Agent A 未提交的流式实现草稿，尚未审查、未补并发测试、未更新 README。\n3) 现在最该做的 3 个动作：审查 src/orders.py 中 export_orders 的流式草稿并确保不覆盖用户改动；补并发导出测试（tests/test_orders.py）；更新 README 导出文档与运维说明。\n4) 关键约束：导出 API 返回结构不能改（客户端依赖 rows 和 total）；Windows 路径统一用 pathlib，不拼反斜杠字符串；大文件按 8192 行/块流式写入，内存峰值目标 < 50MB。\n5) 验收标准：材料未提供（未明确列出可执行的验收测试或指标，仅有内存峰值目标与返回结构不变的约定）。\n6) 需要先读哪些文件：README.md、src/orders.py（重点 export_orders）、tests/test_orders.py、package.json 或 pyproject.toml（查看构建/测试命令）。"
+  },
+  {
+    "model": "AMD Radeon",
+    "requested_model": "DeepSeek-V4-Flash",
+    "endpoint": "AMD Radeon",
+    "artifact": "context.json",
+    "chars": 687,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": true,
+      "constraints": true,
+      "acceptance": true,
+      "refs": true
+    },
+    "score": 7,
+    "asks_for_info": [],
+    "text": "1) 项目目标：将订单导出功能从一次性全量读入内存改为分块流式写入，解决 10 万行时 OOM 问题，同时保持导出 API 返回结构（{rows, total}）不变。\n2) 当前进度：项目进行中（45%）；Agent A 已完成 export_orders 分块流式写入草稿（8192 行/块，内存峰值约 30MB），现有契约测试通过，处于待审查状态；并发导出测试和 README 更新均为待办。\n3) 现在最该做的 3 个动作：审查 Agent A 的 export_orders 分块流式实现草稿（src/orders.py）；补并发导出测试（tests/test_orders.py，需处理并发写同一目标文件的锁或独立临时文件）；更新 README 的分块/内存/重试说明。\n4) 关键约束：导出 API 返回结构不能改（客户端依赖 rows 和 total）；Windows 路径统一用 pathlib，不要拼反斜杠字符串；大文件按 8192 行/块流式写入，内存峰值目标 < 50MB；不要覆盖用户改动（当前分支有 Agent A 未提交的草稿）。\n5) 验收标准：10 万行导出不 OOM；现有 test_export_orders_keeps_contract 通过；返回结构仍为 {rows,total}；两个并发导出都成功、目标文件内容完整、无临时文件残留；README 有分块/内存/重试说明。\n6) 需要先读哪些文件：README.md、src/orders.py（重点 export_orders 函数）、tests/test_orders.py。"
+  },
+  {
+    "model": "AMD Radeon",
+    "requested_model": "DeepSeek-V4-Flash",
+    "endpoint": "AMD Radeon",
+    "artifact": "combined",
+    "chars": 832,
+    "facts": {
+      "goal": true,
+      "progress": true,
+      "next": true,
+      "status": false,
+      "constraints": true,
+      "acceptance": true,
+      "refs": true
+    },
+    "score": 6,
+    "asks_for_info": [],
+    "text": "1) 项目目标：将订单导出功能 export_orders 从一次性全量读入内存改为按 8192 行/块流式写入，解决 10 万行数据时的 OOM 问题，同时保持导出 API 返回结构 {rows,total} 不变。\n\n2) 当前进度：进行中（45%）；Agent A 已完成 export_orders 分块流式写入的草稿实现（内存峰值约 30MB，现有契约测试通过），但尚未审查；并发导出测试和 README 文档更新均为待办。\n\n3) 现在最该做的 3 个动作：\n   - 审查 Agent A 未提交的流式导出草稿（src/orders.py 的 export_orders），确认 8192 行分块逻辑正确且不覆盖用户改动\n   - 补并发导出测试（两个请求同时导出同一目标文件，验证不互相覆盖、内容完整、无临时文件残留）\n   - 更新 README，写清分块大小、内存上限和失败重试语义\n\n4) 关键约束：\n   - 导出 API 返回结构不能改，客户端依赖 rows 和 total\n   - Windows 路径统一用 pathlib，不要拼反斜杠字符串\n   - 大文件按 8192 行/块流式写入，内存峰值目标 < 50MB\n   - 不要覆盖 Agent A 未提交的改动\n\n5) 验收标准：\n   - 实现 export_orders 分块流式写入：10 万行导出不 OOM；现有 test_export_orders_keeps_contract 通过；返回结构仍为 {rows,total}\n   - 补并发导出测试：两个并发导出都成功；目标文件内容完整；无临时文件残留\n   - 更新导出文档与运维说明：README 有分块/内存/重试说明\n\n6) 需要先读哪些文件：\n   - README.md\n   - src/orders.py（重点 export_orders 函数）\n   - tests/test_orders.py"
+  }
+]

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 交接看板 · 接口全矩阵测试</title><style>:root{--paper:#f6f4ef;--ink:#171614;--ink2:#2b2925;--muted:#726c62;--faint:#9a9387;--line:#d8d1c5;--line2:#bdb4a5;--accent:#b8402c;--serif:"Songti SC","STSong","SimSun","Noto Serif SC",serif;--sans:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;--mono:Consolas,"Cascadia Mono","SFMono-Regular",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15.5px;line-height:1.8;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(184,64,44,.35)}
+.wrap{max-width:1120px;margin:0 auto;padding:64px 54px 110px}
+.kicker{font:10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;gap:14px;align-items:center}
+.kicker:before{content:"";width:34px;height:1px;background:var(--accent)}
+h1{font-family:var(--serif);font-size:clamp(44px,6vw,76px);font-weight:500;line-height:1.02;letter-spacing:-.04em;margin:28px 0 18px;max-width:760px}
+h2{font-family:var(--serif);font-size:34px;font-weight:500;line-height:1.2;letter-spacing:-.02em;margin:0 0 12px}
+h3{font-size:17px;margin:30px 0 8px;font-weight:600}
+p{max-width:760px;margin:0 0 16px;color:var(--ink2)}
+.muted{color:var(--muted)}.small{font-size:12.5px;line-height:1.75;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.01em}
+.hero{border-bottom:1px solid var(--line2);padding-bottom:35px;margin-bottom:38px}
+.lead{font-family:var(--serif);font-size:22px;line-height:1.65;max-width:760px;color:var(--ink2)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:18px 0;margin:28px 0 40px}
+.metric b{display:block;font-family:var(--serif);font-size:42px;line-height:1;color:var(--accent);font-weight:500;letter-spacing:-.04em}.metric span{font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+section{padding-top:48px;margin-top:48px;border-top:1px solid var(--line)}
+.section-head{display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:baseline;margin-bottom:22px}.num{font:10px var(--mono);color:var(--accent);letter-spacing:.1em}
+table{width:100%;border-collapse:collapse;margin:16px 0 28px;font-size:12.5px;line-height:1.55}th{font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;border-bottom:1px solid var(--line2);padding:0 9px 7px 0;font-weight:500}td{border-bottom:1px solid var(--line);padding:8px 9px 8px 0;vertical-align:top}.num{text-align:right;font-family:var(--mono);font-size:11px;white-space:nowrap}td.mono{font-family:var(--mono);font-size:10.5px;white-space:nowrap}
+.pill{display:inline-block;font:9px var(--mono);letter-spacing:.05em;padding:1px 5px;border:1px solid var(--line2);white-space:nowrap}.pill.ok{color:var(--ink);border-color:var(--line2)}.pill.bad{color:var(--accent);border-color:var(--accent)}.pill.muted{color:var(--faint)}
+.callout{border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:20px 0;margin:26px 0;font-family:var(--serif);font-size:19px;line-height:1.65;max-width:820px}.callout strong{font-weight:500;color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px}.note{border-top:1px solid var(--line2);padding-top:11px;font-size:12px;line-height:1.8;color:var(--muted)}.note b{display:block;font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+pre{font:10.5px/1.85 var(--mono);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:13px 0;overflow-x:auto;white-space:pre;color:var(--ink2);margin:16px 0 25px}
+.foot{margin-top:70px;border-top:1px solid var(--line2);padding-top:16px;font:9.5px/1.8 var(--mono);color:var(--faint)}
+@media(max-width:760px){.wrap{padding:36px 22px 70px}.metrics{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}.section-head{grid-template-columns:1fr;gap:4px}h1{font-size:46px}table{display:block;overflow-x:auto;white-space:nowrap}}
+@media print{.wrap{max-width:none;padding:0}section,.callout{break-inside:avoid}}</style></head>
+<body><main class="wrap">
+<div class="kicker">接口全矩阵 · HTTP + MCP + 真实 LLM · 2026-10-17</div>
+<h1>每一条接口，<br>都留下状态码。</h1>
+<p class="lead">对当前 v1.5.0 主线做一次完整接口体检：60 条 HTTP 路由、23 个 MCP 工具、11 个 AI 接口；正常路径与异常路径都跑，结果可复算。</p>
+<div class="metrics">
+<div class="metric"><b>60/60</b><span>HTTP 路由覆盖</span></div>
+<div class="metric"><b>75/75</b><span>接口检查通过</span></div>
+<div class="metric"><b>89/89</b><span>MCP 测试通过</span></div>
+<div class="metric"><b>0</b><span>阻断级缺陷</span></div>
+</div>
+
+<section><div class="section-head"><div class="num">01</div><div><h2>结论</h2></div></div>
+<p><strong>接口面是完整的、可用的。</strong>所有 60 条 HTTP 路由都在隔离实例上真实调用过，正常路径全部返回预期状态；14 条额外异常/变体检查覆盖 403、404、409、422 与不覆盖写。MCP 89 条测试全部通过，23 个工具注册、广播、调用三方一致。</p>
+<div class="callout">没有发现需要改生产代码的接口缺陷。唯一修正的是测试脚本自己的两个假设：<strong>创建视图返回 201</strong>（而不是 200），以及创建记忆返回 <code>{ok, memory}</code>（脚本原先误取顶层 id）。这不是产品问题，是矩阵写法对齐了真实契约。</div>
+<p class="small">AI 接口使用本机真实 Key 跑通：监管分析、自然语言指令、AI 交接说明、会话提炼、AI 连通测试、报告列表/详情、趋势、建议回传全部返回 200。实时延时会单独列出。</p>
+</section>
+
+<section><div class="section-head"><div class="num">02</div><div><h2>覆盖面</h2></div></div>
+<div class="grid2">
+<div><h3>HTTP</h3><p class="small">60 条路由：首页、健康、OpenAPI、项目/任务 CRUD、统计、今日、收件箱、搜索、上下文、git、依赖图、导出、备份、导入/恢复、记忆、视图、会话、AI 全套。共 75 条检查（含异常/重复路径）。</p>
+<h3>MCP</h3><p class="small">23 个工具；89 条测试覆盖初始化、schema、annotations、只读模式、脱敏、并发锁、幂等、错误路径与全部工具的真实调用。测试文件自身校验「注册 == 广播 == 有调用」。</p>
+<h3>AI</h3><p class="small">11 条 `/api/ai/*` 路由全部 200；真实模型调用包含分析、生成、解析、提炼与连通测试。没有使用 mock 冒充真实链路。</p></div>
+<div><div class="note"><b>测试环境</b>Windows 11 · Python 3.13.13 · 当前 v1.5.0 主线 · 隔离数据目录 · 真实配置副本（不写真实看板）。<br><br><b>判定口径</b>状态码符合契约 + 返回体可解析 + 关键字段/长度非空；异常路径要求 4xx 而不是 500。<br><br><b>未覆盖</b>本轮不重复真实模型全功能多模型交叉（已在前一轮 7/0 覆盖）；不测浏览器 UI（已有 89 项 MCP + 60 路由）。</div></div>
+</div>
+</section>
+
+<section><div class="section-head"><div class="num">03</div><div><h2>逐条路由</h2></div></div>
+<p class="small">按路由模板去重；每条至少调用一次。表内为实际返回状态与检查说明。</p>
+<table><thead><tr><th>方法</th><th>路由</th><th>状态</th><th>检查</th></tr></thead><tbody><tr><td class="mono">DELETE</td><td class="mono">/api/memories/1c37519e37c4</td><td><span class="pill ok">200</span></td><td>删除记忆</td></tr>
+<tr><td class="mono">DELETE</td><td class="mono">/api/projects/8a5a358c63cf</td><td><span class="pill ok">200</span></td><td>删除项目</td></tr>
+<tr><td class="mono">DELETE</td><td class="mono">/api/tasks/be4408df8d37</td><td><span class="pill ok">200</span></td><td>删除任务 B</td></tr>
+<tr><td class="mono">DELETE</td><td class="mono">/api/views/ddad4ccd44ce</td><td><span class="pill ok">200</span></td><td>删除视图</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/</td><td><span class="pill ok">200</span></td><td>首页</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/ai/config</td><td><span class="pill ok">200</span></td><td>读取 AI 配置</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/ai/reports</td><td><span class="pill ok">200</span></td><td>报告列表</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/ai/reports/20261017_233446</td><td><span class="pill ok">200</span></td><td>报告详情</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/ai/trends</td><td><span class="pill ok">200</span></td><td>健康趋势</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/backups</td><td><span class="pill ok">200</span></td><td>快照列表</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/context/08e8ff992272</td><td><span class="pill ok">200</span></td><td>代理上下文</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/data/export</td><td><span class="pill ok">200</span></td><td>全量数据导出</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/export-all?redact=1</td><td><span class="pill ok">200</span></td><td>全项目导出</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/export/page/08e8ff992272?redact=1</td><td><span class="pill ok">200</span></td><td>接手页 HTML</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/export/08e8ff992272?redact=0</td><td><span class="pill ok">200</span></td><td>交接 markdown</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/health</td><td><span class="pill ok">200</span></td><td>健康检查</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/inbox</td><td><span class="pill ok">200</span></td><td>收件箱</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/memories?pid=08e8ff992272</td><td><span class="pill ok">200</span></td><td>记忆列表</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects</td><td><span class="pill ok">200</span></td><td>项目列表</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects/08e8ff992272</td><td><span class="pill ok">200</span></td><td>项目详情</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects/08e8ff992272/git</td><td><span class="pill ok">200</span></td><td>git 快照</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects/08e8ff992272/graph</td><td><span class="pill ok">200</span></td><td>依赖图</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects/08e8ff992272/next</td><td><span class="pill ok">200</span></td><td>可执行任务</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects/08e8ff992272/stats</td><td><span class="pill ok">200</span></td><td>项目统计</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/recoverable</td><td><span class="pill ok">200</span></td><td>可恢复来源</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/search/tasks?q=%E6%8E%A5%E5%8F%A3&amp;limit=10</td><td><span class="pill ok">200</span></td><td>搜索任务</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/sessions/preview?path=C%3A%5CUsers%5CADMIN~1%5CAppData%5CLocal%5CTemp%5Ckanban_api_fixtures_f44af0df%5Csessions%5Csample-session.txt</td><td><span class="pill ok">200</span></td><td>会话预览</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/sessions/scan</td><td><span class="pill ok">200</span></td><td>会话扫描</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/stats</td><td><span class="pill ok">200</span></td><td>全局统计</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/tasks/dbd51408ebc6</td><td><span class="pill ok">200</span></td><td>任务详情</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/today</td><td><span class="pill ok">200</span></td><td>今日任务</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/usage</td><td><span class="pill ok">200</span></td><td>用量</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/views</td><td><span class="pill ok">200</span></td><td>视图列表</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/openapi.json</td><td><span class="pill ok">200</span></td><td>OpenAPI 文档</td></tr>
+<tr><td class="mono">PATCH</td><td class="mono">/api/projects/08e8ff992272</td><td><span class="pill ok">200</span></td><td>部分更新项目</td></tr>
+<tr><td class="mono">PATCH</td><td class="mono">/api/tasks/dbd51408ebc6</td><td><span class="pill ok">200</span></td><td>部分更新任务</td></tr>
+<tr><td class="mono">PATCH</td><td class="mono">/api/views/ddad4ccd44ce</td><td><span class="pill ok">200</span></td><td>重命名视图</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/ai/analyze</td><td><span class="pill ok">200</span></td><td>监管分析（真实模型）</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/ai/apply-suggestions?dry_run=1</td><td><span class="pill ok">200</span></td><td>建议 dry-run</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/ai/command</td><td><span class="pill ok">200</span></td><td>自然语言指令</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/ai/handoff/08e8ff992272</td><td><span class="pill ok">200</span></td><td>AI 交接说明</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/ai/summarize</td><td><span class="pill ok">200</span></td><td>会话提炼</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/ai/test</td><td><span class="pill ok">200</span></td><td>AI 连通测试</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/backup</td><td><span class="pill ok">200</span></td><td>创建快照</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/data/import</td><td><span class="pill ok">200</span></td><td>全量数据导入</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/export/agent-files/08e8ff992272</td><td><span class="pill ok">200</span></td><td>多入口文件写入</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/export/agentsmd/08e8ff992272?redact=1</td><td><span class="pill ok">200</span></td><td>AGENTS.md</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/export/save</td><td><span class="pill ok">200</span></td><td>保存交接包</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/memories</td><td><span class="pill ok">201</span></td><td>创建记忆</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/projects</td><td><span class="pill ok">201</span></td><td>创建主项目</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/projects/bulk-delete</td><td><span class="pill ok">200</span></td><td>批量删除</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/projects/08e8ff992272/assign</td><td><span class="pill ok">200</span></td><td>自动分配</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/projects/08e8ff992272/tasks</td><td><span class="pill ok">201</span></td><td>创建任务 A</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/restore</td><td><span class="pill ok">200</span></td><td>恢复数据</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/sessions/ingest</td><td><span class="pill ok">200</span></td><td>会话入库（真实模型）</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/tasks/dbd51408ebc6/journal</td><td><span class="pill ok">201</span></td><td>任务日志</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/views</td><td><span class="pill ok">201</span></td><td>创建视图</td></tr>
+<tr><td class="mono">PUT</td><td class="mono">/api/ai/config</td><td><span class="pill ok">200</span></td><td>写入临时会话源</td></tr>
+<tr><td class="mono">PUT</td><td class="mono">/api/projects/08e8ff992272</td><td><span class="pill ok">200</span></td><td>整体更新项目</td></tr>
+<tr><td class="mono">PUT</td><td class="mono">/api/tasks/dbd51408ebc6</td><td><span class="pill ok">200</span></td><td>整体更新任务</td></tr></tbody></table>
+<h3>额外异常/变体检查</h3>
+<table><thead><tr><th>方法</th><th>路径</th><th>状态</th><th>说明</th></tr></thead><tbody><tr><td class="mono">POST</td><td class="mono">/api/projects/08e8ff992272/tasks</td><td><span class="pill ok">201</span></td><td>创建任务 B</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/export/save</td><td><span class="pill ok">409</span></td><td>不覆盖已有文件</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects/does-not-exist</td><td><span class="pill ok">404</span></td><td>项目不存在</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/tasks/does-not-exist</td><td><span class="pill ok">404</span></td><td>任务不存在</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/ai/reports/00000000_000000</td><td><span class="pill ok">404</span></td><td>报告不存在</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/projects</td><td><span class="pill ok">422</span></td><td>缺必填字段</td></tr>
+<tr><td class="mono">PATCH</td><td class="mono">/api/projects/08e8ff992272</td><td><span class="pill ok">400</span></td><td>空 PATCH</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/projects/bulk-delete</td><td><span class="pill ok">400</span></td><td>未确认</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/export/save</td><td><span class="pill ok">400</span></td><td>相对路径</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/export/page/nope</td><td><span class="pill ok">404</span></td><td>项目不存在</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/data/import</td><td><span class="pill ok">400</span></td><td>非法 JSON</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/sessions/preview?path=C%3A%5CWindows%5Cwin.ini</td><td><span class="pill ok">400</span></td><td>非会话源</td></tr>
+<tr><td class="mono">GET</td><td class="mono">/api/projects</td><td><span class="pill ok">403</span></td><td>跨站 Origin</td></tr>
+<tr><td class="mono">POST</td><td class="mono">/api/projects</td><td><span class="pill ok">403</span></td><td>异常 Host</td></tr></tbody></table>
+</section>
+
+<section><div class="section-head"><div class="num">04</div><div><h2>真实 AI 接口</h2></div></div>
+<p>AI 路由全部在真实配置下调用成功：<strong>13/13</strong> 条检查通过。下表是耗时最长的真实调用，说明“能用”和“体感快”是两件事。</p>
+<table><thead><tr><th>功能</th><th>路由</th><th class="num">耗时</th><th>状态</th></tr></thead><tbody><tr><td>交接包</td><td class="mono">GET /api/export/{pid}</td><td class="num">20.0 ms</td><td><span class="pill ok">200</span></td></tr><tr><td>监管分析</td><td class="mono">POST /api/ai/analyze</td><td class="num">9200.2 ms</td><td><span class="pill ok">200</span></td></tr><tr><td>AI 交接说明</td><td class="mono">POST /api/ai/handoff/{pid}</td><td class="num">31384.1 ms</td><td><span class="pill ok">200</span></td></tr><tr><td>自然语言指令</td><td class="mono">POST /api/ai/command</td><td class="num">7289.6 ms</td><td><span class="pill ok">200</span></td></tr><tr><td>会话提炼</td><td class="mono">POST /api/ai/summarize</td><td class="num">12784.8 ms</td><td><span class="pill ok">200</span></td></tr><tr><td>AI 连通测试</td><td class="mono">POST /api/ai/test</td><td class="num">1890.9 ms</td><td><span class="pill ok">200</span></td></tr><tr><td>AGENTS.md 生成</td><td class="mono">POST /api/export/agentsmd/{pid}</td><td class="num">23277.1 ms</td><td><span class="pill ok">200</span></td></tr><tr><td>会话入库</td><td class="mono">POST /api/sessions/ingest</td><td class="num">14641.6 ms</td><td><span class="pill ok">200</span></td></tr></tbody></table>
+<p class="small">耗时为本机实测，含外部模型网络时间；不是 SLA。AI 交接说明 31.4s、AGENTS.md 23.3s、会话入库 14.6s 属于长请求，前端需要保留 loading/取消/重试语义。</p>
+</section>
+
+<section><div class="section-head"><div class="num">05</div><div><h2>MCP 工具面</h2></div></div>
+<p><strong>89 passed</strong>。关键不是“测试多”，而是这个测试文件自己会校验：服务端注册的工具集合 == 客户端实际广播的集合 == 测试中真的调用过的集合。23 个工具都在这条闭环里。</p>
+<table><thead><tr><th>类别</th><th>工具</th><th>验证点</th></tr></thead><tbody>
+<tr><td>读</td><td class="mono">list_projects / get_project / find_project / stats / today / next_task / handoff / agents_md / context / search_tasks / list_memories / list_backups</td><td>返回结构、脱敏、尺寸/截断、空板提示、实时直链</td></tr>
+<tr><td>写</td><td class="mono">create_project / update_project / add_task / update_task / log_progress / memory_add</td><td>必填/schema、枚举/上限、依赖环、幂等、集合增量、字段保留</td></tr>
+<tr><td>删</td><td class="mono">delete_task / delete_memory / delete_project</td><td>确认门、不可恢复提示、只读模式隐藏、跨进程锁</td></tr>
+<tr><td>运维</td><td class="mono">backup / export_all</td><td>备份不改看板、导出与 HTTP 渲染一致、默认脱敏</td></tr>
+</tbody></table>
+</section>
+
+<section><div class="section-head"><div class="num">06</div><div><h2>异常路径</h2></div></div>
+<table><thead><tr><th>场景</th><th>期望</th><th>实测</th></tr></thead><tbody>
+<tr><td>跨站 Origin</td><td>403</td><td><span class="pill ok">403</span> 拒绝跨站请求</td></tr>
+<tr><td>异常 Host / DNS rebinding</td><td>403</td><td><span class="pill ok">403</span> 拒绝非本机 Host</td></tr>
+<tr><td>项目/任务/报告不存在</td><td>404</td><td><span class="pill ok">404</span></td></tr>
+<tr><td>缺必填字段</td><td>422</td><td><span class="pill ok">422</span> Pydantic 校验</td></tr>
+<tr><td>空 PATCH / 未确认批量删除</td><td>400</td><td><span class="pill ok">400</span></td></tr>
+<tr><td>导出相对路径 / 非法 JSON</td><td>400</td><td><span class="pill ok">400</span></td></tr>
+<tr><td>导出已存在且未覆盖</td><td>409</td><td><span class="pill ok">409</span></td></tr>
+</tbody></table>
+</section>
+
+<section><div class="section-head"><div class="num">07</div><div><h2>怎么复算</h2></div></div>
+<pre>.venv\Scripts\python.exe -m pytest tests\test_mcp_server.py -q -o addopts=""
+.venv\Scripts\python.exe DELIVERY\2026-10-17-接口矩阵\scripts\http_matrix.py
+# 需要隔离实例运行在 127.0.0.1:18400，且 KANBAN_DATA_DIR 指向临时目录</pre>
+<p class="small">矩阵脚本会创建项目、任务、记忆、视图、会话源、备份、AI 报告，并执行导入/恢复/删除；不要指向真实看板。完整原始结果见 <code>evidence/http-matrix.json</code>、<code>evidence/mcp-tests.log</code>、<code>evidence/inventory.json</code>。</p>
+</section>
+
+<section><div class="section-head"><div class="num">08</div><div><h2>剩余风险</h2></div></div>
+<ul class="small">
+<li>AI 接口依赖外部端点；本次真实调用成功，但长请求 15–31s，需要前端 loading/取消/重试。</li>
+<li>`/api/ai/analyze`、`/api/ai/handoff`、`/api/sessions/ingest` 会产生真实模型用量，不适合放进每次 CI。</li>
+<li>MCP 有 3 个破坏性工具；已测确认门/只读模式，但外部客户端仍应默认开只读或人工确认。</li>
+<li>本轮没有重复多模型交叉（上一轮 `real_ai_test.py` 7/0 已覆盖）；本次只保证当前 active model 的接口链路。</li>
+<li>接口完整 ≠ 界面完整；UI 的响应式/空态/错误态由前一轮浏览器审计覆盖。</li>
+</ul>
+</section>
+
+<div class="foot">AI 交接看板 · 接口全矩阵测试 · 2026-10-17<br>
+HTTP 60/60 · 75/75 checks · MCP 89/89 · 11 AI routes · 0 blocking defects<br>
+本报告未修改项目源码；测试数据全部在隔离目录。</div>
+</main></body></html>

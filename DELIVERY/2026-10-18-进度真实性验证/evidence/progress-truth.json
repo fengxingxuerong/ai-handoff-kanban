@@ -1,0 +1,52 @@
+{
+  "repo": "C:\\Users\\ADMIN~1\\AppData\\Local\\Temp\\progress_repo_349fdbe8",
+  "project_id": "1b784fe6f546",
+  "before_progress": 35,
+  "after_file_progress": 35,
+  "after_ai_progress": 35,
+  "progress_unchanged_after_file": true,
+  "progress_unchanged_after_ai": true,
+  "git_before": {
+    "branch": "master",
+    "commits": [
+      {
+        "hash": "91a7b7b",
+        "date": "2026-10-18 03:45",
+        "subject": "initial"
+      }
+    ],
+    "dirty": null,
+    "ok": true,
+    "error": null
+  },
+  "git_after": {
+    "branch": "master",
+    "commits": [
+      {
+        "hash": "fa7615b",
+        "date": "2026-10-18 03:45",
+        "subject": "add feature"
+      },
+      {
+        "hash": "91a7b7b",
+        "date": "2026-10-18 03:45",
+        "subject": "initial"
+      }
+    ],
+    "dirty": null,
+    "ok": true,
+    "error": null
+  },
+  "ai_status": 200,
+  "ai_report_count": 1,
+  "ai_keys": [
+    "id",
+    "created_at",
+    "trigger",
+    "endpoint",
+    "summary",
+    "insights",
+    "global_suggestions"
+  ],
+  "ai_returns_project_patch": false
+}

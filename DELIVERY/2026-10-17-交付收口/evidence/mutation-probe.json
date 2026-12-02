@@ -1,0 +1,655 @@
+[
+  {
+    "id": "due_soon_window",
+    "file": "app/due.py",
+    "why": "临期窗口从 2 天改成 1 天：/api/stats 的 duesoon 与卡片徽章一起错",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_api.py",
+      "tests/test_v110_features.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.5161149501800537
+  },
+  {
+    "id": "due_overdue_boundary",
+    "file": "app/due.py",
+    "why": "今天到期算成逾期：边界错了半天（今天整天被判逾期）",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_api.py",
+      "tests/test_v110_features.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.113004446029663
+  },
+  {
+    "id": "due_ignore_done",
+    "file": "app/due.py",
+    "why": "已完成的任务也报逾期：仪表盘凭空多出逾期数",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_api.py",
+      "tests/test_v110_features.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.06796932220459
+  },
+  {
+    "id": "due_normalize_formats",
+    "file": "app/due.py",
+    "why": "只认连字符：`2026/9/5` 与 `2026.09.05` 导入后被清空（截止日期静默丢失）",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_api.py",
+      "tests/test_data_io.py",
+      "tests/test_v110_features.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.0510787963867188
+  },
+  {
+    "id": "guard_host_ipv6",
+    "file": "app/security.py",
+    "why": "兜底分支把非 IP 方括号 Host 解析成空串放行：[abc] 等异常 Host 绕过白名单",
+    "tests": [
+      "tests/test_security.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.4431698322296143
+  },
+  {
+    "id": "guard_token_methods",
+    "file": "app/security.py",
+    "why": "开了 Token 后读接口也要鉴权：本该『只读不受影响』的契约被破坏",
+    "tests": [
+      "tests/test_security.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.398574113845825
+  },
+  {
+    "id": "guard_origin_reversed",
+    "file": "app/security.py",
+    "why": "跨站拦截反过来：本机 Origin 被拒、外站 Origin 放行（DNS rebinding 洞）",
+    "tests": [
+      "tests/test_security.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.337646484375
+  },
+  {
+    "id": "deps_drop_unknown_filter",
+    "file": "app/taskgraph.py",
+    "why": "不再过滤『指向不存在任务』的脏依赖：拓扑序与可执行判断会被幽灵前置卡死",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_task_deps.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.0815000534057617
+  },
+  {
+    "id": "executable_unknown_dep_blocks",
+    "file": "app/taskgraph.py",
+    "why": "未知前置按『未完成』处理：今日待办少一批任务（依赖脏数据时不该永久消失）",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_task_deps.py",
+      "tests/test_v110_features.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.16768741607666
+  },
+  {
+    "id": "assign_ignores_priority",
+    "file": "app/assign.py",
+    "why": "自动分配不按优先级筛选：把『中/低』任务也派出去（接口契约变宽）",
+    "tests": [
+      "tests/test_assign.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 2.5838396549224854
+  },
+  {
+    "id": "assign_overwrites_taken",
+    "file": "app/assign.py",
+    "why": "默认也覆盖已有负责人的任务：手工指派被自动分配冲掉（跳过规则失效）",
+    "tests": [
+      "tests/test_assign.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 2.633103132247925
+  },
+  {
+    "id": "assign_blank_agent_proceeds",
+    "file": "app/assign.py",
+    "why": "空串 agent 也能触发分配：空白『负责人』批量写入任务",
+    "tests": [
+      "tests/test_assign.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 2.6107077598571777
+  },
+  {
+    "id": "readiness_placeholder_action",
+    "file": "app/readiness.py",
+    "why": "占位词（无 / 暂停中 等）也算下一步：就绪度虚高，正是当初两份实现漂移的那条规则",
+    "tests": [
+      "tests/test_readiness.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.0329666137695312
+  },
+  {
+    "id": "readiness_handoff_weight",
+    "file": "app/readiness.py",
+    "why": "交接说明权重从 35 降到 20：总分与缺什么的排序都变，界面与接手页必须一起变",
+    "tests": [
+      "tests/test_readiness.py",
+      "tests/test_api.py",
+      "tests/test_handoff_page.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 2.881373643875122
+  },
+  {
+    "id": "idem_ref_truncate",
+    "file": "app/idem.py",
+    "why": "复现历史真缺陷：超长幂等键改回简单截断 → 两条不同请求撞同一个键，静默返回错记录",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_api.py",
+      "tests/test_misc.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.023655414581299
+  },
+  {
+    "id": "redact_skips_chinese_password",
+    "file": "app/redact.py",
+    "why": "脱敏规则去掉中文密码行：密码=Sup3rSecret! 这类最常见的中文写法原样进交接包（黑盒探索 2026-10-08）",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.019575595855713
+  },
+  {
+    "id": "patch_merge_reports_400_not_422",
+    "file": "app/main.py",
+    "why": "PATCH 非法枚举回 400 而不是 422：约定 6 的白名单契约按 422 口径，前端与智能体按 422 提示校验错误（黑盒探索 2026-10-08）",
+    "tests": [
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 5.249269723892212
+  },
+  {
+    "id": "export_all_prefetch_disabled",
+    "file": "app/main.py",
+    "why": "全项目交接包回到 git 串行探测：冷态 1000 项目中位 5.8s/max 56s（bench 2026-10-08），导出接口被几十个仓库拖死",
+    "tests": [
+      "tests/test_git.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 12.1012282371521
+  },
+  {
+    "id": "stats_stalled_never_fires",
+    "file": "app/project_stats.py",
+    "why": "停滞检测永不触发：进行中的任务停多久都不进 stats，'看板在推进'变成无人验证的口号（第三轮竞品吸取 2026-10-08）",
+    "tests": [
+      "tests/test_p0_stats.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.311511754989624
+  },
+  {
+    "id": "stats_stalled_ignores_injected_clock",
+    "file": "app/project_stats.py",
+    "why": "project_stats 丢弃注入的时钟回退墙钟：test_p0_stats 注入 2026-10-08 判 s2 不算停滞，墙钟走到 10-11 后 s2 变 8 天误判停滞，测试随运行日期漂移变红（2026-10-11 实锤）",
+    "tests": [
+      "tests/test_p0_stats.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.3030240535736084
+  },
+  {
+    "id": "brief_stalled_omitted",
+    "file": "app/aiprompt.py",
+    "why": "AI 监管简报看不到停滞信号：看板侧停摆从此无人发现（与 git.days_since_commit 的代码侧停滞对称，第三轮竞品吸取 2026-10-08）",
+    "tests": [
+      "tests/test_scale.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.466586112976074
+  },
+  {
+    "id": "redact_drops_email",
+    "file": "app/redact.py",
+    "why": "脱敏规则里去掉邮箱：交接包把邮箱原样发给别的机器",
+    "tests": [
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.846816301345825
+  },
+  {
+    "id": "sections_unknown_silently_ignored",
+    "file": "app/handoff_meta.py",
+    "why": "裁剪小节时遇到不认识的名字静默忽略：调用方以为裁掉了，实际整包原样发出",
+    "tests": [
+      "tests/test_api.py",
+      "tests/test_mcp_server.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 5.994218826293945
+  },
+  {
+    "id": "budget_thresholds_loosened",
+    "file": "app/handoff_meta.py",
+    "why": "尺寸档位阈值整体放宽 4 倍：过载提示永远不出现，长包静默超窗",
+    "tests": [
+      "tests/test_api.py",
+      "tests/test_misc.py",
+      "tests/test_mcp_server.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 8.000063419342041
+  },
+  {
+    "id": "cycle_break_disabled",
+    "file": "app/taskgraph.py",
+    "why": "导入/恢复进来的依赖环不再自愈：任务永远等不到前置，用户只看到顺序不对",
+    "tests": [
+      "tests/test_task_deps.py",
+      "tests/test_data_io.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 4.415933609008789
+  },
+  {
+    "id": "max_deps_shrunk",
+    "file": "app/taskgraph.py",
+    "why": "单任务依赖上限 10 → 3：超过的依赖被静默丢弃，交接包里的先后顺序悄悄变",
+    "tests": [
+      "tests/test_pure_modules.py",
+      "tests/test_task_deps.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.294262647628784
+  },
+  {
+    "id": "today_hard_cap_shrunk",
+    "file": "app/main.py",
+    "why": "今日待办硬上限 200 → 5：limit 传 30 也只回 5 条（截断契约被改）",
+    "tests": [
+      "tests/test_scale.py",
+      "tests/test_v110_features.py",
+      "tests/test_api.py",
+      "tests/test_mcp_server.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.4905881881713867
+  },
+  {
+    "id": "live_url_wrong_port",
+    "file": "app/main.py",
+    "why": "交接包里的实时直链端口写死成 18321：自定义端口部署时智能体拿到死链",
+    "tests": [
+      "tests/test_api.py",
+      "tests/test_mcp_server.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 7.091361045837402
+  },
+  {
+    "id": "readiness_active_narrowed",
+    "file": "app/readiness.py",
+    "why": "只把『进行中』算推进：全做完的项目反而掉 10 分（已完成不算数）",
+    "tests": [
+      "tests/test_readiness.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.3164732456207275
+  },
+  {
+    "id": "progress_no_clamp",
+    "file": "app/main.py",
+    "why": "进度不再钳到 0-100：导入脏数据后进度条画出界（-5 / 300）",
+    "tests": [
+      "tests/test_data_io.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.565918445587158
+  },
+  {
+    "id": "today_loses_priority_sort",
+    "file": "app/main.py",
+    "why": "今日待办不再按优先级排：高优先任务被埋在无截止的杂事后面",
+    "tests": [
+      "tests/test_v110_features.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.4494636058807373
+  },
+  {
+    "id": "save_export_allows_relative_path",
+    "file": "app/main.py",
+    "why": "保存交接包允许相对路径：按服务进程当前目录解析，黑名单完全拦不到（会写到应用自己身上）",
+    "tests": [
+      "tests/test_security.py",
+      "tests/test_api.py",
+      "tests/test_agent_files.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.7826366424560547
+  },
+  {
+    "id": "save_export_silent_overwrite",
+    "file": "app/main.py",
+    "why": "已存在文件也不拦：默认指向仓库 AGENTS.md 的那一次会把用户手写内容静默覆盖",
+    "tests": [
+      "tests/test_security.py",
+      "tests/test_api.py",
+      "tests/test_agent_files.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.8190603256225586
+  },
+  {
+    "id": "save_export_suffix_whitelist_off",
+    "file": "app/main.py",
+    "why": "后缀白名单关掉：可以把交接内容写成 .exe / .bat（落盘即执行面）",
+    "tests": [
+      "tests/test_security.py",
+      "tests/test_api.py",
+      "tests/test_agent_files.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.8547582626342773
+  },
+  {
+    "id": "forbidden_roots_drops_appdata",
+    "file": "app/security.py",
+    "why": "系统目录黑名单去掉 AppData：除临时目录外的 AppData 都可写（诱导落盘通路）",
+    "tests": [
+      "tests/test_security.py",
+      "tests/test_api.py",
+      "tests/test_agent_files.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.726332664489746
+  },
+  {
+    "id": "forbidden_target_fails_open",
+    "file": "app/security.py",
+    "why": "写盘黑名单在路径解析失败时放行（fail-open）：算不出真实路径反而更该拒绝",
+    "tests": [
+      "tests/test_security.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.65903902053833
+  },
+  {
+    "id": "forbidden_root_unresolvable_allowed",
+    "file": "app/security.py",
+    "why": "黑名单某条 root 解析失败时跳过它 = 少拦一条（fail-open），目标可能正在那条 root 下面",
+    "tests": [
+      "tests/test_security.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.730715036392212
+  },
+  {
+    "id": "search_truncated_flag_off",
+    "file": "app/main.py",
+    "why": "搜索命中上限却报 truncated=false：智能体把『只给你 30 条』当成『只有 30 条』",
+    "tests": [
+      "tests/test_api.py",
+      "tests/test_mcp_server.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 6.758145093917847
+  },
+  {
+    "id": "search_limit_ceiling_raised",
+    "file": "app/main.py",
+    "why": "搜索上限 50 → 5000：一次拖出整份看板，与前端/MCP 的封顶口径分叉",
+    "tests": [
+      "tests/test_api.py",
+      "tests/test_mcp_server.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 6.472339391708374
+  },
+  {
+    "id": "journal_no_cap",
+    "file": "app/journal.py",
+    "why": "过程记录条数不再封顶：projects.json 悄悄变胖（读写变慢、备份变大、交接包变长）",
+    "tests": [
+      "tests/test_api.py",
+      "tests/test_storage_limits.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 6.564114093780518
+  },
+  {
+    "id": "journal_text_no_cut",
+    "file": "app/journal.py",
+    "why": "单条记录不再截到 500 字：与声明的上限分叉（智能体写 1200 字，落盘却是全量）",
+    "tests": [
+      "tests/test_storage_limits.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.386655330657959
+  },
+  {
+    "id": "journal_fold_dropped",
+    "file": "app/journal.py",
+    "why": "溢出的旧过程记录从『折叠成摘要』退化回『静默丢弃』：早期决策证据无声消失",
+    "tests": [
+      "tests/test_storage_limits.py",
+      "tests/test_p1_absorb.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.3879199028015137
+  },
+  {
+    "id": "acceptance_no_cap",
+    "file": "app/journal.py",
+    "why": "验收标准条数不再封顶：模型吐 500 条就长在任务里，交接包跟着膨胀",
+    "tests": [
+      "tests/test_p1_absorb.py",
+      "tests/test_mcp_server.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.0669336318969727
+  },
+  {
+    "id": "memory_expiry_ignored",
+    "file": "app/due.py",
+    "why": "过期记忆被当『当前事实』召回：交接包/AGENTS.md/模型简报带着过期结论接手",
+    "tests": [
+      "tests/test_p1_absorb.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.552485942840576
+  },
+  {
+    "id": "inbox_counts_completed",
+    "file": "app/main.py",
+    "why": "已完成的任务也进待拍板清单（逾期的已完成任务凭空出现在铃铛里）",
+    "tests": [
+      "tests/test_p1_absorb.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.855604648590088
+  },
+  {
+    "id": "inbox_ignores_blocked_deps",
+    "file": "app/main.py",
+    "why": "被前置挡住的任务也进待拍板：它随前置完成自然流转，不是等人的事，铃铛被噪音淹没",
+    "tests": [
+      "tests/test_p1_absorb.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 4.022678375244141
+  },
+  {
+    "id": "recovered_flag_never_clears",
+    "file": "app/main.py",
+    "why": "自愈标记上报后不清：每次列表都弹『数据刚被救回来』，且 MCP 会反复警告",
+    "tests": [
+      "tests/test_restore.py",
+      "tests/test_api.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.4853153228759766
+  },
+  {
+    "id": "usage_price_clamp_removed",
+    "file": "app/usage_stats.py",
+    "why": "端点单价钳制失效：配置塞 1e9 会被原样持久化，读侧按它估的成本直接爆表（写读两侧共用这一道钳）",
+    "tests": [
+      "tests/test_p0_stats.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 2.721487522125244
+  },
+  {
+    "id": "due_heat_window_shrunk",
+    "file": "app/project_stats.py",
+    "why": "截止热力窗口从『未来 7 天』收窄成 6 天：第 7 天的任务被划进『更晚』，临期提醒漏一天",
+    "tests": [
+      "tests/test_p0_stats.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.204953908920288
+  },
+  {
+    "id": "done_tasks_enter_due_heat",
+    "file": "app/project_stats.py",
+    "why": "已完成任务也进截止热力：早关掉的任务因逾期日期被标成『临期/逾期』，界面误报",
+    "tests": [
+      "tests/test_p0_stats.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 2.935229539871216
+  },
+  {
+    "id": "milestone_dedupe_removed",
+    "file": "app/main.py",
+    "why": "里程碑同名去重失效：两条同名里程碑并存，归组任务时按 name 匹配会分到第一条（语义漂移）",
+    "tests": [
+      "tests/test_milestone.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 2.9909253120422363
+  },
+  {
+    "id": "milestone_cap_removed",
+    "file": "app/main.py",
+    "why": "里程碑上限失效：海量里程碑写入核心数据文件并被整份解析，追加型存储失控",
+    "tests": [
+      "tests/test_milestone.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.0784683227539062
+  },
+  {
+    "id": "milestone_task_name_not_trimmed",
+    "file": "app/main.py",
+    "why": "任务 milestone 归属不去首尾空白：『 甲 』与『甲』归不进同一组，进度条错",
+    "tests": [
+      "tests/test_milestone.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.146605968475342
+  },
+  {
+    "id": "memory_recall_not_weighted",
+    "file": "app/due.py",
+    "why": "记忆召回退回纯时间序：晚写的背景「事实」把更早的「坑/决策」挤出 AGENTS.md/模型简报窗口",
+    "tests": [
+      "tests/test_p1_absorb.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.6189916133880615
+  },
+  {
+    "id": "memory_size_always_zero",
+    "file": "app/handoff_meta.py",
+    "why": "记忆条目尺寸恒为 0：消费方按偏小的预算决定要不要读，渐进披露的决策依据失效",
+    "tests": [
+      "tests/test_p1_absorb.py"
+    ],
+    "status": "killed",
+    "note": "",
+    "dt": 3.69765043258667
+  }
+]

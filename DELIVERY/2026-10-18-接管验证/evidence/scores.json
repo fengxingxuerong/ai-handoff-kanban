@@ -1,0 +1,156 @@
+{
+  "v1": [
+    {
+      "model": "SenseNova",
+      "artifact": "handoff.md",
+      "score": 6,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": false
+      },
+      "asks": []
+    },
+    {
+      "model": "SenseNova",
+      "artifact": "AGENTS.md",
+      "score": 6,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": false,
+        "refs": true
+      },
+      "asks": []
+    },
+    {
+      "model": "SenseNova",
+      "artifact": "context.json",
+      "score": 7,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": true
+      },
+      "asks": []
+    },
+    {
+      "model": "SenseNova",
+      "artifact": "combined",
+      "score": 7,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": true
+      },
+      "asks": []
+    },
+    {
+      "model": "AMD Radeon",
+      "artifact": "handoff.md",
+      "score": 7,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": true
+      },
+      "asks": []
+    },
+    {
+      "model": "AMD Radeon",
+      "artifact": "AGENTS.md",
+      "score": 6,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": false,
+        "refs": true
+      },
+      "asks": []
+    },
+    {
+      "model": "AMD Radeon",
+      "artifact": "context.json",
+      "score": 7,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": true
+      },
+      "asks": []
+    },
+    {
+      "model": "AMD Radeon",
+      "artifact": "combined",
+      "score": 7,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": true
+      },
+      "asks": []
+    }
+  ],
+  "v2_agents": [
+    {
+      "model": "SenseNova",
+      "artifact": "AGENTS.v2",
+      "score": 7,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": true
+      },
+      "endpoint": "SenseNova"
+    },
+    {
+      "model": "AMD Radeon",
+      "artifact": "AGENTS.v2",
+      "score": 7,
+      "facts": {
+        "goal": true,
+        "progress": true,
+        "next": true,
+        "status": true,
+        "constraints": true,
+        "acceptance": true,
+        "refs": true
+      },
+      "endpoint": "AMD Radeon"
+    }
+  ]
+}
