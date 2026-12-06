@@ -222,9 +222,12 @@ function taskSchedule(task) {
   const due = parseTaskDate(task.due_date);
   if (!due) return null;
   const created = parseTaskDate(task.created_at);
-  const start = created && created < due ? startOfDay(created) : startOfDay(due);
-  const end = created && created > due ? startOfDay(created) : addDays(startOfDay(due), 1);
-  return { start, end };
+  const dueDay = startOfDay(due);
+  const createdDay = created ? startOfDay(created) : null;
+  const start = createdDay && createdDay < dueDay ? createdDay : dueDay;
+  const lastDay = createdDay && createdDay > dueDay ? createdDay : dueDay;
+  const end = addDays(lastDay, 1);
+  return { start, end, dueDay };
 }
 
 function shortDate(d) {
@@ -276,7 +279,7 @@ function renderTaskGantt(tasks) {
       tick.textContent = shortDate(new Date(min.getTime() + ratio * (max - min)));
       axis.appendChild(tick);
     }
-    scheduled.forEach(({ task, start, end }) => {
+    scheduled.forEach(({ task, start, end, dueDay }) => {
       const row = document.createElement("div");
       row.className = "gantt-row";
       row.dataset.taskId = task.id;
@@ -284,7 +287,9 @@ function renderTaskGantt(tasks) {
       const right = ((end - min) / (max - min)) * 100;
       const barWidth = Math.max(0.04, right - left);
       const dep = taskDependencySummary(task);
-      const isOverdue = task.status !== "已完成" && startOfDay(new Date()) >= end;
+      // 逾期只由 due_date 决定：created 晚于 due（补录/拖期任务）只影响条宽，不代表逾期。
+      // 且「今天到期」不算逾期，判据必须是今天严格晚于到期日。
+      const isOverdue = task.status !== "已完成" && startOfDay(new Date()) > dueDay;
       row.innerHTML = `
         <div class="gantt-label"><span>${esc(task.title)}</span><small>${esc(task.status)}${dep.total ? ` · 前置 ${dep.total}` : ""}</small></div>
         <div class="gantt-track">
