@@ -213,6 +213,13 @@ def browser_flow(page, base: str, output: Path) -> None:
     page.select_option("#t-priority", "高")
     fill(page, "#t-agent", "codex")
     fill(page, "#t-due", (date.today() + timedelta(days=5)).isoformat())
+    # 验收标准在「高级选项」折叠区（<details id="t-adv">）里：新建任务四项全空，
+    # openTaskModal 只在编辑带高级字段的老任务时才自动展开（js-edit.js 的 adv.open
+    # 判定），新建时折叠区是关的、#t-acceptance 确定性 hidden —— 不是时序问题，
+    # 等多久都不会自己可见。源码态 E2E 只在编辑已有验收的任务时填它（自动展开），
+    # 所以那边从没撞上；这里照真人路径先点开折叠区再填。
+    page.click("#t-adv summary")
+    wait(page, "#t-acceptance")
     fill(page, "#t-acceptance", "看板、表格与甘特都能看到")
     page.click("#task-modal [data-act='saveTask']")
     wait(page, "#task-modal", "hidden")
