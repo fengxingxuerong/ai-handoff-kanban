@@ -259,8 +259,8 @@ MUTATIONS: list[dict] = [
     {
         "id": "patch_merge_reports_400_not_422",
         "file": "app/main.py",
-        "old": '        raise HTTPException(422, f"字段校验失败：{e.errors()[0].get(\'msg\', \'非法值\')}") from None',
-        "new": '        raise HTTPException(400, f"字段校验失败：{e.errors()[0].get(\'msg\', \'非法值\')}") from None',
+        "old": '        raise HTTPException(422, f"字段校验失败：{msg0}") from None',
+        "new": '        raise HTTPException(400, f"字段校验失败：{msg0}") from None',
         "why": "PATCH 非法枚举回 400 而不是 422：约定 6 的白名单契约按 422 口径，前端与智能体按 422 提示校验错误（黑盒探索 2026-10-08）",
         "tests": ['tests/test_api.py::test_patch_invalid_enum_returns_422_not_500'],
     },
@@ -1236,8 +1236,8 @@ MUTATIONS: list[dict] = [
     {
         "id": "memory_expires_type_guard_dropped",
         "file": "app/schemas.py",
-        "old": "    def _clean_expires(cls, v):\n        if not isinstance(v, str):",
-        "new": "    def _clean_expires(cls, v):\n        if False:",
+        "old": "        if not isinstance(v, str):\n            raise ValueError(\"expires 必须是日期字符串\")",
+        "new": "        if False:\n            raise ValueError(\"expires 必须是日期字符串\")",
         "why": "expires 非法类型重新进入字符串清洗：对象被当空值接受、数组触发 500",
         "tests": ["tests/test_p1_absorb.py::test_memory_expires_rejects_non_string_types"],
     },
@@ -1380,8 +1380,8 @@ MUTATIONS: list[dict] = [
     {
         "id": "task_due_type_guard_dropped",
         "file": "app/schemas.py",
-        "old": "    def _clean_due(cls, v):\n        if v is None:\n            return \"\"\n        if not isinstance(v, str):",
-        "new": "    def _clean_due(cls, v):\n        if v is None:\n            return \"\"\n        if False:",
+        "old": "        if not isinstance(v, str):\n            raise ValueError(\"due_date 必须是日期字符串\")",
+        "new": "        if False:\n            raise ValueError(\"due_date 必须是日期字符串\")",
         "why": "截止日期重新接收非字符串：整数触发 500，空数组/对象被静默清空",
         "tests": ["tests/test_reference_kanban_contracts.py::test_task_before_validators_reject_non_string_values"],
     },
@@ -1428,8 +1428,8 @@ MUTATIONS: list[dict] = [
     {
         "id": "gantt_overdue_boundary_late",
         "file": "web/js-detail.js",
-        "old": "      const isOverdue = task.status !== \"已完成\" && startOfDay(new Date()) >= end;",
-        "new": "      const isOverdue = task.status !== \"已完成\" && startOfDay(new Date()) > end;",
+        "old": "      const isOverdue = task.status !== \"已完成\" && startOfDay(new Date()) > dueDay;",
+        "new": "      const isOverdue = task.status !== \"已完成\" && startOfDay(new Date()) > addDays(dueDay, 1);",
         "why": "甘特逾期标记晚一天：昨天到期的任务今天仍不显示逾期",
         "tests": ["tests/test_frontend_e2e.py::test_gantt_keeps_short_bars_proportional_and_ticks_inside_axis"],
     },
