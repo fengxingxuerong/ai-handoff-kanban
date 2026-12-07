@@ -2437,6 +2437,19 @@ def test_attention_kpi_opens_inbox_and_is_keyboard_activatable(ui):
     kpi.focus()
     page.keyboard.press("Enter")
     page.wait_for_selector("#inbox-modal.show", timeout=5000)
+    # 与 test_inbox_badge_modal_and_jump 同款时序（那条 2026-11-26 已修，这条漏了）：
+    # openInbox 先开弹窗渲染占位「加载中…」，再异步 fetch 补正文 —— 只等 .show 就
+    # inner_text() 赌的是 fetch 比断言快，慢 runner 上读到占位文案假红（PR 组 CI
+    # 实测中招、push 组同一步通过）。等正文真的到达再断言；真渲染不出来照样红，
+    # 且失败时把当时的正文带出来。
+    try:
+        page.wait_for_function(
+            "() => {const b = document.getElementById('inbox-body');"
+            "return b && b.innerText.includes('在等接口文档');}",
+            timeout=10000)
+    except Exception:
+        raise AssertionError(
+            f"待拍板面板没渲染出正文：{page.locator('#inbox-body').inner_text()!r}")
     assert "在等接口文档" in page.locator("#inbox-body").inner_text()
 
 
