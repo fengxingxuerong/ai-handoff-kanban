@@ -54,6 +54,63 @@ def wait(page, selector: str, state: str = "visible", timeout: int = 15000) -> N
     page.wait_for_selector(selector, state=state, timeout=timeout)
 
 
+def diagnose(page, selector: str) -> str:
+    """失败现场的一行 JSON。证据目录在 ci_local 里是临时目录、收尾就删，CI 也不上传它，
+    所以现场必须打进 stdout（CI 日志）才留得下来 —— 只报一句 Timeout 30s 无从排查。"""
+    try:
+        state = page.evaluate(
+            """(sel) => {
+              const el = document.querySelector(sel);
+              const mask = el && el.closest('.modal-mask');
+              const cs = el ? getComputedStyle(el) : null;
+              const r = el ? el.getBoundingClientRect() : null;
+              return {
+                selector: sel, exists: !!el,
+                tag: el && el.tagName, type: el && el.type,
+                disabled: !!(el && el.disabled), readOnly: !!(el && el.readOnly),
+                display: cs && cs.display, visibility: cs && cs.visibility,
+                opacity: cs && cs.opacity,
+                rect: r && [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)],
+                modalClass: mask && mask.className,
+                activeElement: document.activeElement && document.activeElement.id,
+                readyState: document.readyState, visibilityState: document.visibilityState,
+                runningAnimations: document.getAnimations().filter(a => a.playState === 'running').length,
+              };
+            }""", selector)
+        return json.dumps(state, ensure_ascii=False)
+    except Exception as exc:  # noqa: BLE001
+        return f"诊断也失败了：{type(exc).__name__}: {exc}"
+
+
+def fill(page, selector: str, value: str) -> None:
+    """带明确就绪条件的 fill，至多两轮。
+
+    背景：CI（push 与 PR 两组、master 存量）在此步报 `Page.fill: Timeout 30000ms`，
+    而同一套前端在源码态 E2E 里填同样的框是绿的 —— 更像慢 runner 上主线程/渲染
+    卡顿让 Playwright 的 actionable（可见+稳定+可编辑）判定迟迟不过，而不是选择器
+    失效或弹窗没开（弹窗 .show 已先等到）。所以这里不盲目 sleep、也不放宽总预算：
+    每轮先等两个明确的就绪条件（元素可见、非 disabled/readOnly），再 fill 15s；
+    第一轮不成把现场打进日志并重等一轮（fill 是整值赋值，重填同值幂等）。
+    确定性坏法（元素真不可见/不可编辑）两轮都会红，不会被重试掩盖。
+    """
+    last: Exception | None = None
+    for attempt in (1, 2):
+        try:
+            wait(page, selector, timeout=10000)
+            page.wait_for_function(
+                "(sel) => { const el = document.querySelector(sel);"
+                " return !!el && !el.disabled && !el.readOnly; }",
+                arg=selector, timeout=5000)
+            page.fill(selector, value, timeout=15000)
+            return
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            print(f"  fill {selector} 第 {attempt} 轮没成：{type(exc).__name__}；"
+                  f"现场：{diagnose(page, selector)}", flush=True)
+    assert last is not None
+    raise last
+
+
 def api_get(base: str, path: str):
     with opener.open(base + path, timeout=10) as response:
         return json.loads(response.read().decode("utf-8"))
@@ -114,6 +171,9 @@ def screenshot(page, output: Path, name: str) -> None:
 
 def browser_flow(page, base: str, output: Path) -> None:
     page.goto(base + "/", wait_until="domcontentloaded")
+    # domcontentloaded 不等于首屏渲染完：慢 runner 上立刻 is_visible() 是在赌渲染速度。
+    # 先等按钮真的可见（明确就绪条件），再 require —— 按钮真不出现照样红。
+    wait(page, "header [data-act='openProjectModal']")
     require("冻结版首页可交互", page.locator("header [data-act='openProjectModal']").is_visible())
     page.wait_for_function("() => (document.getElementById('dash')?.innerText || '').trim().length > 10",
                            timeout=15000)
@@ -123,11 +183,11 @@ def browser_flow(page, base: str, output: Path) -> None:
     project_name = "冻结版浏览器项目·验收✓"
     page.click("header [data-act='openProjectModal']")
     wait(page, "#proj-modal.show")
-    page.fill("#f-name", project_name)
+    fill(page, "#f-name", project_name)
     page.select_option("#f-status", "进行中")
-    page.fill("#f-progress", "35")
-    page.fill("#f-bg", "验证 PyInstaller 产物里的前端、后端与持久化链路。")
-    page.fill("#f-next", "在三种任务视图中检查新建任务。")
+    fill(page, "#f-progress", "35")
+    fill(page, "#f-bg", "验证 PyInstaller 产物里的前端、后端与持久化链路。")
+    fill(page, "#f-next", "在三种任务视图中检查新建任务。")
     page.click("#proj-modal [data-act='saveProject']")
     wait(page, "#proj-modal", "hidden")
     wait(page, f".pcard:has-text('{project_name}')")
@@ -148,12 +208,12 @@ def browser_flow(page, base: str, output: Path) -> None:
     task_name = "冻结版新建任务·三视图"
     page.click("[data-act='openTaskModal']")
     wait(page, "#task-modal.show")
-    page.fill("#t-title", task_name)
-    page.fill("#t-desc", "这个任务只存在于本轮临时数据目录。")
+    fill(page, "#t-title", task_name)
+    fill(page, "#t-desc", "这个任务只存在于本轮临时数据目录。")
     page.select_option("#t-priority", "高")
-    page.fill("#t-agent", "codex")
-    page.fill("#t-due", (date.today() + timedelta(days=5)).isoformat())
-    page.fill("#t-acceptance", "看板、表格与甘特都能看到")
+    fill(page, "#t-agent", "codex")
+    fill(page, "#t-due", (date.today() + timedelta(days=5)).isoformat())
+    fill(page, "#t-acceptance", "看板、表格与甘特都能看到")
     page.click("#task-modal [data-act='saveTask']")
     wait(page, "#task-modal", "hidden")
     wait(page, f"#col-todo:has-text('{task_name}')")
@@ -273,7 +333,13 @@ def main() -> int:
         browser, channel = launch_browser(playwright)
         report["browser_channel"] = channel or "bundled-chromium"
         print(f"  浏览器：{report['browser_channel']}", flush=True)
-        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        # reduced_motion：本步验的是功能与持久化链路，不是动效。前端 CSS 对
+        # prefers-reduced-motion 有全局降级（弹窗 pop、骨架屏无限扫光、spin 全砍到
+        # .01ms，style.css 明说 JS 不监听 animationend、砍时长安全）；CI 的软件渲染
+        # + 全屏 backdrop-filter blur 下，Playwright 的「稳定」判定（连续两帧 bbox
+        # 不变）要陪着这些动画跑，慢 runner 上正是 fill 超时的可疑来源之一。
+        context = browser.new_context(viewport={"width": 1440, "height": 900},
+                                      reduced_motion="reduce")
         page = context.new_page()
 
         def on_response(response):
@@ -290,6 +356,9 @@ def main() -> int:
             raise
         except Exception as exc:  # noqa: BLE001
             check("浏览器写入链路完成", False, f"{type(exc).__name__}: {exc}")
+            # 截图与 results.json 在 ci_local 的临时目录里、收尾即删，CI 也不上传；
+            # 现场打进 stdout 才是 CI 日志里留得下来的那份。
+            print(f"  失败现场：url={page.url} browser_errors={errors[:5]}", flush=True)
             try:
                 screenshot(page, output, "99-failure")
             except Exception:  # noqa: BLE001
