@@ -155,6 +155,14 @@ def run_capture(argv: list[str], env: dict, timeout: int = 900) -> tuple:
     tail = [ln for ln in lines if "[FAIL]" in ln or "✗" in ln][:3]
     note = " ⏎ ".join(tail + lines[-1:])[:300] if tail else \
         (" ⏎ ".join(lines[-2:])[:170] if lines else f"exit={code}")
+    if code != 0:
+        # 子进程的失败现场行（frozen_ui_check 的「fill … 现场：{json}」「失败现场：…」）
+        # 不带 [FAIL]/✗ 标记，只摘 [FAIL] 行会把现场整段丢掉 —— CI 日志里只剩一句
+        # Timeout，等于没留证据（2026-12-07 实测：诊断打了、摘录没带出来）。
+        # 现场行单独摘最后两条、单独给预算，不挤 [FAIL] 那 300 字。
+        scene = [ln for ln in lines if "现场：" in ln][-2:]
+        if scene:
+            note = (note + " ⏎ " + " ⏎ ".join(scene))[:1500]
     return code == 0, dt, note, out
 
 
