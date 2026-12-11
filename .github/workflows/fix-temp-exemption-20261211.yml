@@ -24,14 +24,14 @@ jobs:
                   if marker in lines[i]:
                       return i
               raise SystemExit('marker not found: ' + marker)
-          a = find('# 形态拦截放最前')
+          a = find('# 先按字符串形态拦')
           b = find('if _is_windows_system_path(target):', a)
-          c = find('# 测试/CI 的临时目录', b)
-          d = find('roots = _forbidden_roots()', c)
+          c = find('# 临时目录放行', b)
+          d = find('for root in forbidden_roots():', c)
           shape = lines[a:b+2]
           tryblock = lines[b+2:c]
           temp = lines[c:d]
-          shape[0] = shape[0].replace('形态拦截放最前', '形态拦截看原始 target')
+          shape[0] = shape[0].replace('先按字符串形态拦', '形态判定仍看原始 target：按字符串形态拦')
           note = [
               '    # 豁免必须排在形态拦截之前，且两边都 resolve：TEMP 可能是 8.3 短名\n',
               '    # （RUNNER~1），target 可能是长名（runneradmin），只按原始字符串比\n',
