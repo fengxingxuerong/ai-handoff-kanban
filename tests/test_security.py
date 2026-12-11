@@ -405,3 +405,24 @@ def test_index_injects_token_meta_for_desktop_ui(app_client, monkeypatch):
     assert status == 200
     assert 'name="kanban-token"' in html
     assert 'content="pytest-token"' in html
+
+
+def test_temp_exemption_survives_83_short_name_mismatch(monkeypatch):
+    # TEMP 是 8.3 短名、target 是长名时，Temp 仍豁免、Roaming 仍拒。
+    from app.security import is_forbidden_target
+
+    monkeypatch.setenv('TEMP', r'C:\Users\RUNNER~1\AppData\Local\Temp')
+    monkeypatch.setenv('TMP', r'C:\Users\RUNNER~1\AppData\Local\Temp')
+    real_resolve = Path.resolve
+
+    def fake_resolve(self, strict=False):
+        text = str(self).replace('RUNNER~1', 'runneradmin').replace('\\', '/')
+        if text[1:3] == ':/':
+            return Path('/' + text)
+        return real_resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, 'resolve', fake_resolve)
+    temp_file = Path(r'C:\Users\runneradmin\AppData\Local\Temp\kanban-ci-x\projects.json')
+    roaming_file = Path(r'C:\Users\runneradmin\AppData\Roaming\evil.txt')
+    assert is_forbidden_target(temp_file) is False
+    assert is_forbidden_target(roaming_file) is True

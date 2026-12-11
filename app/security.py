@@ -135,11 +135,6 @@ def is_forbidden_target(target: Path) -> bool:
       所以这里从 `continue` 改成 `return True`。以前那是个 fail-open 窗口：
       黑名单边界一旦算不出来，那条 root 就等于不存在。
     """
-    # 先按字符串形态拦 Windows 系统目录（理由见 _WINDOWS_SYSTEM_RE）：
-    # resolve() 在 Linux 上会把 C:\Windows\... 折成 cwd 下的相对目录，
-    # 等 resolve 完再判就什么都看不出来了。
-    if _is_windows_system_path(target):
-        return True
     try:
         resolved = target.resolve()
     except Exception:
@@ -154,6 +149,14 @@ def is_forbidden_target(target: Path) -> bool:
                 continue
             if resolved == t or t in resolved.parents:
                 return False
+    # 豁免必须排在形态拦截之前，且两边都 resolve：TEMP 可能是 8.3 短名
+    # （RUNNER~1），target 可能是长名（runneradmin），只按原始字符串比
+    # 形态会把 Temp 误判成 AppData 系统路径（CI 上 400 的根因）。
+    # 形态判定仍看原始 target：按字符串形态拦 Windows 系统目录（理由见 _WINDOWS_SYSTEM_RE）：
+    # resolve() 在 Linux 上会把 C:\Windows\... 折成 cwd 下的相对目录，
+    # 等 resolve 完再判就什么都看不出来了。
+    if _is_windows_system_path(target):
+        return True
     for root in forbidden_roots():
         try:
             r = root.resolve()
