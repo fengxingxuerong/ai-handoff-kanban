@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -87,6 +88,40 @@ def forbidden_roots() -> list[Path]:
     return roots
 
 
+# Windows 系统目录的**字符串形态**（盘符/UNC + 系统目录名），与运行 OS 无关。
+# 为什么不能只靠 forbidden_roots()：那份名单读 SystemRoot/ProgramFiles 等 env，
+# 在 Linux 上这些 env 不存在，于是 `C:\Windows\System32` 被 Path 当成一个带
+# 反斜杠的相对目录名、resolve 到 cwd 下面，黑名单一条都命中不了 —— 实测真在
+# 仓库根建出了字面名为 `C:\Windows\System32` 的目录并写入成功。防护口径必须
+# 按路径**长什么样**判，不能按"当前机器是不是 Windows"判：同一串输入在任何
+# OS 上都该得到同一个拒绝。普通盘符路径（D:\work\demo）不在此列，照旧放行。
+_WINDOWS_SYSTEM_RE = re.compile(
+    r"^(?:[a-z]:|//[^/]+/[^/]+)/"
+    r"(?:windows|program files(?: \(x86\))?|programdata)(?:/|$)"
+    r"|^[a-z]:/users/[^/]+/appdata(?:/|$)"
+)
+
+
+def _norm_win(raw: str) -> str:
+    """Windows 式路径的比较形态：分隔符统一成 /、大小写折叠、去尾斜杠。"""
+    return raw.strip().replace("\\", "/").casefold().rstrip("/")
+
+
+def _is_windows_system_path(target: Path) -> bool:
+    norm = _norm_win(str(target))
+    if not _WINDOWS_SYSTEM_RE.match(norm):
+        return False
+    # TEMP/TMP 放行优先（与下面 resolve 口径同一条规则）：临时目录在
+    # AppData 下是唯一允许位置，Windows 形态的 TEMP 也要认。
+    for env in ("TEMP", "TMP"):
+        tmp = os.environ.get(env)
+        if tmp:
+            t = _norm_win(tmp)
+            if t and (norm == t or norm.startswith(t + "/")):
+                return False
+    return True
+
+
 def is_forbidden_target(target: Path) -> bool:
     """这个路径能不能写（黑名单口径）。
 
@@ -114,6 +149,14 @@ def is_forbidden_target(target: Path) -> bool:
                 continue
             if resolved == t or t in resolved.parents:
                 return False
+    # 豁免必须排在形态拦截之前，且两边都 resolve：TEMP 可能是 8.3 短名
+    # （RUNNER~1），target 可能是长名（runneradmin），只按原始字符串比
+    # 形态会把 Temp 误判成 AppData 系统路径（CI 上 400 的根因）。
+    # 形态判定仍看原始 target：按字符串形态拦 Windows 系统目录（理由见 _WINDOWS_SYSTEM_RE）：
+    # resolve() 在 Linux 上会把 C:\Windows\... 折成 cwd 下的相对目录，
+    # 等 resolve 完再判就什么都看不出来了。
+    if _is_windows_system_path(target):
+        return True
     for root in forbidden_roots():
         try:
             r = root.resolve()

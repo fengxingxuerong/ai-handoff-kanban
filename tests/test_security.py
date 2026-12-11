@@ -205,6 +205,15 @@ def test_forbidden_target_allows_temp_but_blocks_appdata_and_system(monkeypatch,
     home = os.environ.get("USERPROFILE") or str(Path.home())
     assert security.is_forbidden_target(Path(home) / "AppData" / "Roaming" / "x.md") is True
     assert security.is_forbidden_target(Path("D:/work/demo/AGENTS.md")) is False
+    # Windows 系统目录按字符串形态拒，与运行 OS 无关：Linux 上没有
+    # SystemRoot 等 env，C:\Windows\... 曾被当成 cwd 下的相对目录放行。
+    for win in (r"C:\Windows\System32", "c:/windows/system32/x.md",
+                r"C:\Program Files\app\x.md", r"D:\Program Files (x86)\app",
+                r"C:\ProgramData\app\x.md",
+                r"C:\Users\someone\AppData\Roaming\x.md",
+                r"\\server\share\Windows\System32"):
+        assert security.is_forbidden_target(Path(win)) is True, win
+    assert security.is_forbidden_target(Path(r"D:\work\demo\AGENTS.md")) is False
 
 
 def test_forbidden_target_fails_closed_on_unresolvable_root_too(monkeypatch, tmp_path):
@@ -275,7 +284,10 @@ def test_export_save_rejects_appdata_outside_temp(app_client, monkeypatch, tmp_p
     """
     monkeypatch.setenv("TEMP", str(tmp_path))
     monkeypatch.setenv("TMP", str(tmp_path))
-    target = Path(os.environ["USERPROFILE"]) / "AppData" / "Roaming" / "kanban_escape_probe.md"
+    # 与 forbidden_roots() 同一口径：USERPROFILE 缺失（Linux）时回退家目录，
+    # AppData 黑名单在那边同样成立 —— 不能因为 env 不存在就整条用例崩掉。
+    home = os.environ.get("USERPROFILE") or str(Path.home())
+    target = Path(home) / "AppData" / "Roaming" / "kanban_escape_probe.md"
     status, body = app_client.post("/api/export/save", {
         "filename": "x.md", "content": "# hi", "path": str(target)})
     assert status == 400, body
@@ -393,3 +405,24 @@ def test_index_injects_token_meta_for_desktop_ui(app_client, monkeypatch):
     assert status == 200
     assert 'name="kanban-token"' in html
     assert 'content="pytest-token"' in html
+
+
+def test_temp_exemption_survives_83_short_name_mismatch(monkeypatch):
+    # TEMP 是 8.3 短名、target 是长名时，Temp 仍豁免、Roaming 仍拒。
+    from app.security import is_forbidden_target
+
+    monkeypatch.setenv('TEMP', r'C:\Users\RUNNER~1\AppData\Local\Temp')
+    monkeypatch.setenv('TMP', r'C:\Users\RUNNER~1\AppData\Local\Temp')
+    real_resolve = Path.resolve
+
+    def fake_resolve(self, strict=False):
+        text = str(self).replace('RUNNER~1', 'runneradmin').replace('\\', '/')
+        if text[1:3] == ':/':
+            return Path('/' + text)
+        return real_resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, 'resolve', fake_resolve)
+    temp_file = Path(r'C:\Users\runneradmin\AppData\Local\Temp\kanban-ci-x\projects.json')
+    roaming_file = Path(r'C:\Users\runneradmin\AppData\Roaming\evil.txt')
+    assert is_forbidden_target(temp_file) is False
+    assert is_forbidden_target(roaming_file) is True
