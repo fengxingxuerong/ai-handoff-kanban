@@ -1,0 +1,149 @@
+From 0177ff9b7e120689bacd1b99277d431b31e57c7a Mon Sep 17 00:00:00 2001
+From: feixing <feixingxuerong333@gmail.com>
+Date: Fri, 11 Dec 2026 11:12:01 +0000
+Subject: [PATCH] fix(paths): reject Windows system paths and normalize
+ separators on any OS
+
+On Linux the forbidden-roots list reads SystemRoot/ProgramFiles
+env vars that do not exist there, so C:\Windows\System32 was
+treated as a relative directory name and written under cwd.
+is_forbidden_target now also rejects Windows system locations
+by string shape (drive/UNC + Windows/Program Files/ProgramData/
+Users/*/AppData, TEMP/TMP exemption preserved) regardless of OS,
+while ordinary drive paths like D:\work stay allowed.
+
+norm_repo_path now unifies backslashes to '/' before normpath so
+Windows-style repo paths match the same directory on Linux.
+
+The AppData export test now falls back to the home directory when
+USERPROFILE is absent, mirroring forbidden_roots(), instead of
+crashing on Linux.
+---
+ app/repo_watch.py      |  8 ++++++++
+ app/security.py        | 40 ++++++++++++++++++++++++++++++++++++++++
+ tests/test_security.py | 14 +++++++++++++-
+ 3 files changed, 61 insertions(+), 1 deletion(-)
+
+diff --git a/app/repo_watch.py b/app/repo_watch.py
+index 6537166..0b04e7c 100644
+--- a/app/repo_watch.py
++++ b/app/repo_watch.py
+@@ -338,10 +338,18 @@ def norm_repo_path(path: str) -> str:
+ 
+     `abspath` 会把相对路径按**当前进程的 cwd** 展开。这是有意的：MCP 服务通常是客户端
+     在项目目录里拉起来的，所以 cwd 往往正是智能体所在的那个仓库（见 `t_project_for_path`）。
++
++    反斜杠先统一成 `/` 再归一：登记的 repo_path 可能来自 Windows 客户端
++    （`D:\\work\\repo` 或混写 `repo\\.\\..\\repo`），而 Linux 的 normpath 不认
++    `\\` 是分隔符，不统一的话同一目录在 Linux 上永远匹配不上自己。
++    Windows 上 normpath 会把 `/` 折回 `\\`，两边结果一致；代价是 Linux
++    文件名里真带反斜杠的目录会被拆开看 —— 仓库路径里这比 Windows 写法
++    罕见得多，且登记与查询走同一份归一，不会一边拆一边不拆。
+     """
+     raw = str(path or "").strip().strip('"').strip("'")
+     if not raw:
+         return ""
++    raw = raw.replace("\\", "/")
+     return os.path.normcase(os.path.normpath(os.path.abspath(raw)))
+ 
+ 
+diff --git a/app/security.py b/app/security.py
+index e50ab60..3cc0484 100644
+--- a/app/security.py
++++ b/app/security.py
+@@ -17,6 +17,7 @@
+ from __future__ import annotations
+ 
+ import os
++import re
+ from pathlib import Path
+ from urllib.parse import urlparse
+ 
+@@ -87,6 +88,40 @@ def forbidden_roots() -> list[Path]:
+     return roots
+ 
+ 
++# Windows 系统目录的**字符串形态**（盘符/UNC + 系统目录名），与运行 OS 无关。
++# 为什么不能只靠 forbidden_roots()：那份名单读 SystemRoot/ProgramFiles 等 env，
++# 在 Linux 上这些 env 不存在，于是 `C:\Windows\System32` 被 Path 当成一个带
++# 反斜杠的相对目录名、resolve 到 cwd 下面，黑名单一条都命中不了 —— 实测真在
++# 仓库根建出了字面名为 `C:\Windows\System32` 的目录并写入成功。防护口径必须
++# 按路径**长什么样**判，不能按"当前机器是不是 Windows"判：同一串输入在任何
++# OS 上都该得到同一个拒绝。普通盘符路径（D:\work\demo）不在此列，照旧放行。
++_WINDOWS_SYSTEM_RE = re.compile(
++    r"^(?:[a-z]:|//[^/]+/[^/]+)/"
++    r"(?:windows|program files(?: \(x86\))?|programdata)(?:/|$)"
++    r"|^[a-z]:/users/[^/]+/appdata(?:/|$)"
++)
++
++
++def _norm_win(raw: str) -> str:
++    """Windows 式路径的比较形态：分隔符统一成 /、大小写折叠、去尾斜杠。"""
++    return raw.strip().replace("\\", "/").casefold().rstrip("/")
++
++
++def _is_windows_system_path(target: Path) -> bool:
++    norm = _norm_win(str(target))
++    if not _WINDOWS_SYSTEM_RE.match(norm):
++        return False
++    # TEMP/TMP 放行优先（与下面 resolve 口径同一条规则）：临时目录在
++    # AppData 下是唯一允许位置，Windows 形态的 TEMP 也要认。
++    for env in ("TEMP", "TMP"):
++        tmp = os.environ.get(env)
++        if tmp:
++            t = _norm_win(tmp)
++            if t and (norm == t or norm.startswith(t + "/")):
++                return False
++    return True
++
++
+ def is_forbidden_target(target: Path) -> bool:
+     """这个路径能不能写（黑名单口径）。
+ 
+@@ -100,6 +135,11 @@ def is_forbidden_target(target: Path) -> bool:
+       所以这里从 `continue` 改成 `return True`。以前那是个 fail-open 窗口：
+       黑名单边界一旦算不出来，那条 root 就等于不存在。
+     """
++    # 先按字符串形态拦 Windows 系统目录（理由见 _WINDOWS_SYSTEM_RE）：
++    # resolve() 在 Linux 上会把 C:\Windows\... 折成 cwd 下的相对目录，
++    # 等 resolve 完再判就什么都看不出来了。
++    if _is_windows_system_path(target):
++        return True
+     try:
+         resolved = target.resolve()
+     except Exception:
+diff --git a/tests/test_security.py b/tests/test_security.py
+index ac38ed5..cb0a375 100644
+--- a/tests/test_security.py
++++ b/tests/test_security.py
+@@ -205,6 +205,15 @@ def test_forbidden_target_allows_temp_but_blocks_appdata_and_system(monkeypatch,
+     home = os.environ.get("USERPROFILE") or str(Path.home())
+     assert security.is_forbidden_target(Path(home) / "AppData" / "Roaming" / "x.md") is True
+     assert security.is_forbidden_target(Path("D:/work/demo/AGENTS.md")) is False
++    # Windows 系统目录按字符串形态拒，与运行 OS 无关：Linux 上没有
++    # SystemRoot 等 env，C:\Windows\... 曾被当成 cwd 下的相对目录放行。
++    for win in (r"C:\Windows\System32", "c:/windows/system32/x.md",
++                r"C:\Program Files\app\x.md", r"D:\Program Files (x86)\app",
++                r"C:\ProgramData\app\x.md",
++                r"C:\Users\someone\AppData\Roaming\x.md",
++                r"\\server\share\Windows\System32"):
++        assert security.is_forbidden_target(Path(win)) is True, win
++    assert security.is_forbidden_target(Path(r"D:\work\demo\AGENTS.md")) is False
+ 
+ 
+ def test_forbidden_target_fails_closed_on_unresolvable_root_too(monkeypatch, tmp_path):
+@@ -275,7 +284,10 @@ def test_export_save_rejects_appdata_outside_temp(app_client, monkeypatch, tmp_p
+     """
+     monkeypatch.setenv("TEMP", str(tmp_path))
+     monkeypatch.setenv("TMP", str(tmp_path))
+-    target = Path(os.environ["USERPROFILE"]) / "AppData" / "Roaming" / "kanban_escape_probe.md"
++    # 与 forbidden_roots() 同一口径：USERPROFILE 缺失（Linux）时回退家目录，
++    # AppData 黑名单在那边同样成立 —— 不能因为 env 不存在就整条用例崩掉。
++    home = os.environ.get("USERPROFILE") or str(Path.home())
++    target = Path(home) / "AppData" / "Roaming" / "kanban_escape_probe.md"
+     status, body = app_client.post("/api/export/save", {
+         "filename": "x.md", "content": "# hi", "path": str(target)})
+     assert status == 400, body
+-- 
+2.43.0
+
