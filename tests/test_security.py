@@ -205,6 +205,15 @@ def test_forbidden_target_allows_temp_but_blocks_appdata_and_system(monkeypatch,
     home = os.environ.get("USERPROFILE") or str(Path.home())
     assert security.is_forbidden_target(Path(home) / "AppData" / "Roaming" / "x.md") is True
     assert security.is_forbidden_target(Path("D:/work/demo/AGENTS.md")) is False
+    # Windows 系统目录按字符串形态拒，与运行 OS 无关：Linux 上没有
+    # SystemRoot 等 env，C:\Windows\... 曾被当成 cwd 下的相对目录放行。
+    for win in (r"C:\Windows\System32", "c:/windows/system32/x.md",
+                r"C:\Program Files\app\x.md", r"D:\Program Files (x86)\app",
+                r"C:\ProgramData\app\x.md",
+                r"C:\Users\someone\AppData\Roaming\x.md",
+                r"\\server\share\Windows\System32"):
+        assert security.is_forbidden_target(Path(win)) is True, win
+    assert security.is_forbidden_target(Path(r"D:\work\demo\AGENTS.md")) is False
 
 
 def test_forbidden_target_fails_closed_on_unresolvable_root_too(monkeypatch, tmp_path):
@@ -275,7 +284,10 @@ def test_export_save_rejects_appdata_outside_temp(app_client, monkeypatch, tmp_p
     """
     monkeypatch.setenv("TEMP", str(tmp_path))
     monkeypatch.setenv("TMP", str(tmp_path))
-    target = Path(os.environ["USERPROFILE"]) / "AppData" / "Roaming" / "kanban_escape_probe.md"
+    # 与 forbidden_roots() 同一口径：USERPROFILE 缺失（Linux）时回退家目录，
+    # AppData 黑名单在那边同样成立 —— 不能因为 env 不存在就整条用例崩掉。
+    home = os.environ.get("USERPROFILE") or str(Path.home())
+    target = Path(home) / "AppData" / "Roaming" / "kanban_escape_probe.md"
     status, body = app_client.post("/api/export/save", {
         "filename": "x.md", "content": "# hi", "path": str(target)})
     assert status == 400, body

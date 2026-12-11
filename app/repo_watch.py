@@ -338,10 +338,18 @@ def norm_repo_path(path: str) -> str:
 
     `abspath` 会把相对路径按**当前进程的 cwd** 展开。这是有意的：MCP 服务通常是客户端
     在项目目录里拉起来的，所以 cwd 往往正是智能体所在的那个仓库（见 `t_project_for_path`）。
+
+    反斜杠先统一成 `/` 再归一：登记的 repo_path 可能来自 Windows 客户端
+    （`D:\\work\\repo` 或混写 `repo\\.\\..\\repo`），而 Linux 的 normpath 不认
+    `\\` 是分隔符，不统一的话同一目录在 Linux 上永远匹配不上自己。
+    Windows 上 normpath 会把 `/` 折回 `\\`，两边结果一致；代价是 Linux
+    文件名里真带反斜杠的目录会被拆开看 —— 仓库路径里这比 Windows 写法
+    罕见得多，且登记与查询走同一份归一，不会一边拆一边不拆。
     """
     raw = str(path or "").strip().strip('"').strip("'")
     if not raw:
         return ""
+    raw = raw.replace("\\", "/")
     return os.path.normcase(os.path.normpath(os.path.abspath(raw)))
 
 
