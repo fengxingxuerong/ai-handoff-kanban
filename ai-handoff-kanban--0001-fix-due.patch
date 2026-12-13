@@ -1,0 +1,81 @@
+From bb5f4a2f79bdb8d6d62a99e6557c48f5d080f33e Mon Sep 17 00:00:00 2001
+From: fengxingxuerong <2387803440@qq.com>
+Date: Sun, 13 Dec 2026 05:55:40 +0000
+Subject: [PATCH] =?UTF-8?q?fix(due):=20=E5=BD=A2=E7=8A=B6=E8=A7=84?=
+ =?UTF-8?q?=E8=8C=83=E4=BD=86=E4=B8=8D=E5=AD=98=E5=9C=A8=E7=9A=84=E6=88=AA?=
+ =?UTF-8?q?=E6=AD=A2=E6=97=A5=E6=9C=9F=E6=B8=85=E7=A9=BA=E5=B9=B6=E8=A7=A6?=
+ =?UTF-8?q?=E5=8F=91=E8=AD=A6=E5=91=8A?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ app/due.py                 | 20 ++++++++++++++++----
+ tests/test_pure_modules.py |  9 +++++++++
+ 2 files changed, 25 insertions(+), 4 deletions(-)
+
+diff --git a/app/due.py b/app/due.py
+index a9d7513..7f7938b 100644
+--- a/app/due.py
++++ b/app/due.py
+@@ -14,7 +14,8 @@ from __future__ import annotations
+ import re
+ from datetime import datetime
+ 
+-_DUE_CANONICAL_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
++_DUE_CANONICAL_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
++_DAYS_IN_MONTH = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+ 
+ def _clean_due_date(v) -> str:
+     """归一截止日期：认 `2026-09-05` / `2026/9/5` / `2026.09.05`，认不出来就清空。
+@@ -26,13 +27,24 @@ def _clean_due_date(v) -> str:
+ 
+     长得就已经是规范形式的先看形状放过：这一步挂在每次读上，
+     一万条任务逐条 `strptime` 实测给列表接口加了约 20ms（1000 项目数据集）。
+-    形状对但日期不存在（`2026-13-45`）的会留到 `_due_state` 里解析失败、按"未设截止"处理。
++    但形状对、日期不存在（`2026-13-45` / `2026-02-30`）不能放过：写入端会把
++    它原样落盘且不触发「没认出来」警告，下游却按未设截止处理，用户以为设了
++    截止、实际永远不临期（2026-12-13 真实能力实测 HTTP/MCP 两路复现）。
++    故规范形只做整数范围校验（月 1-12、日不超当月天数、2 月按闰年），
++    不走 `strptime`，读路径成本不变。
+     """
+     s = str(v or "").strip()
+     if not s:
+         return ""
+-    if _DUE_CANONICAL_RE.match(s):
+-        return s
++    m = _DUE_CANONICAL_RE.match(s)
++    if m:
++        year, month, day = (int(g) for g in m.groups())
++        if not 1 <= month <= 12:
++            return ""
++        limit = _DAYS_IN_MONTH[month - 1]
++        if month == 2 and not (year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)):
++            limit = 28
++        return s if 1 <= day <= limit else ""
+     for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d"):
+         try:
+             return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+diff --git a/tests/test_pure_modules.py b/tests/test_pure_modules.py
+index 5a5b6d2..d0423d9 100644
+--- a/tests/test_pure_modules.py
++++ b/tests/test_pure_modules.py
+@@ -154,6 +154,15 @@ def test_context_sections_constant_is_the_documented_whitelist():
+     ("2026.09.05", "2026-09-05"),
+     ("不是日期", ""),
+     ("", ""),
++    # 形状规范但日期不存在：必须清空（否则落盘后不警告、下游按未设处理，
++    # 用户以为设了截止却永远不临期；2026-12-13 真实能力实测）
++    ("2026-13-45", ""),
++    ("2026-02-30", ""),
++    ("2026-02-29", ""),   # 2026 非闰年
++    ("2024-02-29", "2024-02-29"),  # 闰年合法
++    ("2026-04-31", ""),
++    ("2026-00-10", ""),
++    ("2026-01-00", ""),
+ ])
+ def test_clean_due_date_normalizes_or_clears(raw, want):
+     assert _clean_due_date(raw) == want, f"{raw!r} 应当归一成 {want!r}"
+-- 
+2.43.0
+
