@@ -262,6 +262,47 @@ def test_forbidden_target_fails_closed_on_unresolvable_root_too(monkeypatch, tmp
         "正常环境下临时目录照旧放行（收紧只影响'算不出来'那条路）"
 
 
+def test_unresolvable_forbidden_root_alone_refuses_otherwise_allowed_target(monkeypatch, tmp_path):
+    """变异 forbidden_root_unresolvable_allowed 的 hermetic killer（与 OS / tmp 位置无关）。
+
+    上一条用例在 Linux 能杀这条变异、在 Windows CI 上存活：那里的 tmp_path 落在
+    ``C:\\Users\\<user>\\AppData\\Local\\Temp\\...`` 下，TEMP 被指到 ghost 子目录后，
+    ``_is_windows_system_path`` 先按 AppData 形态把 ``tmp_path/ok.md`` 拒了，
+    根本走不到 forbidden_roots 循环 —— root 解析失败从 ``return True`` 改成
+    ``continue`` 也照样绿（``/etc/passwd`` 那条同理：变异后下一条 /etc root 仍命中）。
+
+    本条把变量全部钉死：黑名单只有一条不可解析的 root、没有 TEMP 放行、
+    目标是形态中性且不在任何 root 下的路径。此时拒绝只能来自那条不可解析
+    root；变异成 continue 就会放行，立刻红。
+    """
+    from app import security
+
+    monkeypatch.delenv("TEMP", raising=False)
+    monkeypatch.delenv("TMP", raising=False)
+    dead_root = tmp_path / "dead_root"
+    monkeypatch.setattr(security, "forbidden_roots", lambda: [dead_root])
+    # 盘根下的中性文件名：不是 Windows 系统形态、不在 dead_root 下，
+    # 且 resolve 不要求它真实存在，任何 OS 上口径一致。
+    target = Path(tmp_path.anchor) / "kanban_neutral_ok.md"
+
+    real_resolve = Path.resolve
+
+    def flaky(self, *a, **kw):
+        if str(self) == str(dead_root):
+            raise OSError("模拟：黑名单 root 解析不出来")
+        return real_resolve(self)
+
+    monkeypatch.setattr(Path, "resolve", flaky)
+    assert security.is_forbidden_target(target) is True, \
+        "唯一一条黑名单 root 不可解析时必须拒绝，不能 continue 当它不存在"
+
+    # 对照：root 可解析时同一目标放行，证明上面的拒绝只来自不可解析 root，
+    # 不是目标本身被别的规则（形态 / 其它 root）拦下。
+    monkeypatch.setattr(Path, "resolve", real_resolve)
+    assert security.is_forbidden_target(target) is False, \
+        "对照组：root 可解析且目标不在其下时应放行"
+
+
 def test_text_size_helpers_are_shared_by_all_three_exits():
     """尺寸估算只有一份实现：HTTP 列表 / MCP / 前端都取 handoff_meta.text_size。
 

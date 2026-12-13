@@ -14,7 +14,8 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-_DUE_CANONICAL_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DUE_CANONICAL_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_DAYS_IN_MONTH = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 
 def _clean_due_date(v) -> str:
     """归一截止日期：认 `2026-09-05` / `2026/9/5` / `2026.09.05`，认不出来就清空。
@@ -26,13 +27,24 @@ def _clean_due_date(v) -> str:
 
     长得就已经是规范形式的先看形状放过：这一步挂在每次读上，
     一万条任务逐条 `strptime` 实测给列表接口加了约 20ms（1000 项目数据集）。
-    形状对但日期不存在（`2026-13-45`）的会留到 `_due_state` 里解析失败、按"未设截止"处理。
+    但形状对、日期不存在（`2026-13-45` / `2026-02-30`）不能放过：写入端会把
+    它原样落盘且不触发「没认出来」警告，下游却按未设截止处理，用户以为设了
+    截止、实际永远不临期（2026-12-13 真实能力实测 HTTP/MCP 两路复现）。
+    故规范形只做整数范围校验（月 1-12、日不超当月天数、2 月按闰年），
+    不走 `strptime`，读路径成本不变。
     """
     s = str(v or "").strip()
     if not s:
         return ""
-    if _DUE_CANONICAL_RE.match(s):
-        return s
+    m = _DUE_CANONICAL_RE.match(s)
+    if m:
+        year, month, day = (int(g) for g in m.groups())
+        if not 1 <= month <= 12:
+            return ""
+        limit = _DAYS_IN_MONTH[month - 1]
+        if month == 2 and not (year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)):
+            limit = 28
+        return s if 1 <= day <= limit else ""
     for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d"):
         try:
             return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
